@@ -168,18 +168,9 @@ def train_xgb_single_split(
         subsample=0.8,
         colsample_bytree=0.8,
         random_state=SEED,
+        early_stopping_rounds=30,
     )
-    try:
-        model.fit(
-            X_train,
-            y_train,
-            eval_set=[(X_val, y_val)],
-            verbose=False,
-            early_stopping_rounds=30,
-        )
-    except Exception as exc:
-        print(f"[XGBOOST WARNING] Early stopping unavailable: {exc}")
-        model.fit(X_train, y_train)
+    model.fit(X_train, y_train, eval_set=[(X_val, y_val)], verbose=False)
     return model
 
 
@@ -197,17 +188,13 @@ def train_lgbm_single_split(
         n_estimators=500,
         random_state=SEED,
     )
-    try:
-        model.fit(
-            X_train,
-            y_train,
-            eval_set=[(X_val, y_val)],
-            eval_metric="rmse",
-            callbacks=[lgb.early_stopping(30, verbose=False)],
-        )
-    except Exception as exc:
-        print(f"[LIGHTGBM WARNING] Early stopping unavailable: {exc}")
-        model.fit(X_train, y_train)
+    model.fit(
+        X_train,
+        y_train,
+        eval_set=[(X_val, y_val)],
+        eval_metric="rmse",
+        callbacks=[lgb.early_stopping(30, verbose=False)],
+    )
     return model
 
 

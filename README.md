@@ -4,7 +4,7 @@
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38BDF8?style=flat-square&logo=tailwindcss)
@@ -78,7 +78,7 @@ CrudeIQ is a production-grade oil market intelligence web application targeting 
 
 | Layer | Technology |
 |---|---|
-| ML API | FastAPI (Python 3.11) |
+| ML API | FastAPI (Python 3.13) |
 | ML model | PyTorch LSTM + Facebook Prophet |
 | REST API | Next.js API Routes |
 | Database | PostgreSQL 16 |
@@ -204,7 +204,7 @@ The app has two parts: the Next.js dashboard (repo root) and a FastAPI service i
 ### Prerequisites
 
 - Node.js 20+
-- Python 3.11+ (tested with 3.13)
+- Python 3.12 or newer (the scheduled jobs use 3.13)
 
 ### 1. Install
 
