@@ -29,34 +29,32 @@ os.makedirs(MODEL_DIR, exist_ok=True)
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Date Range (default: past 5 years)
+# Data window and cache
 # ---------------------------------------------------------------------------
-import pandas as pd
-import numpy as np
-
-END_DATE = pd.Timestamp.today().normalize()
-START_DATE = (END_DATE - pd.DateOffset(years=5)).normalize()
+HISTORY_YEARS = 5
+CACHE_HOURS = 12  # downloads kept in CACHE_DIR are fetched again after this
 
 # ---------------------------------------------------------------------------
-# EIA Series Definitions
+# EIA and FRED series: ID -> (column name, days until published)
+#
+# Each figure carries the date it describes, not the day it came out. The delay
+# is how long it can take to be published. Without it the model would train on
+# numbers nobody had yet.
+#
+# EIA and FRED spot oil prices are left out on purpose: they arrive up to nine
+# days late and repeat the futures prices from Yahoo.
 # ---------------------------------------------------------------------------
-EIA_SPOT_SERIES = {"RWTC": "eia_wti_spot", "RBRTE": "eia_brent_spot"}
-EIA_INVENTORY_SERIES = "PET.WCRSTUS1.W"
-EIA_RIG_COUNT_CANDIDATES = [
-    "PET.E_ERTRRO_XR0_NUS_C",
-    "PET.E_ERTRRO_XR0_NUS_M",
-    "PET.E_ERTRRO_XR0_NUS_D",
-]
-
-# ---------------------------------------------------------------------------
-# FRED Series Definitions
-# ---------------------------------------------------------------------------
+EIA_SERIES = {
+    # US crude stocks: week ending Friday, out on Wednesday (Thursday after a holiday)
+    "PET.WCRSTUS1.W": ("eia_crude_inventory", 6),
+    # US oil rigs: dated the 1st of the month, out at the end of the next month
+    "PET.E_ERTRRO_XR0_NUS_C.M": ("eia_rig_count", 62),
+}
 FRED_SERIES = {
-    "DGS10": "fred_dgs10",
-    "DEXUSEU": "fred_dexuseu",
-    "DCOILWTICO": "fred_dcoilwtico",
-    "CPIAUCSL": "fred_cpi",
-    "UNRATE": "fred_unrate",
+    "DGS10": ("fred_dgs10", 5),  # daily, out the next working day (5 days over Christmas)
+    "DEXUSEU": ("fred_dexuseu", 7),  # daily, a week at a time every Monday
+    "CPIAUCSL": ("fred_cpi", 45),  # dated the 1st, out in the middle of the next month
+    "UNRATE": ("fred_unrate", 40),  # dated the 1st, out early in the next month
 }
 
 # ---------------------------------------------------------------------------

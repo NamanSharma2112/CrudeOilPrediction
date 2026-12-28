@@ -8,11 +8,11 @@ const SOURCES = [
   {
     name: "Yahoo Finance",
     what: "Futures prices for WTI (CL=F), Brent (BZ=F), natural gas, RBOB gasoline, heating oil, plus the US dollar index, gold and the S&P 500.",
-    when: "Snapshot every hour on weekdays; delayed exchange data.",
+    when: "Fetched when you open the page and every minute after that; delayed exchange data.",
   },
   {
     name: "EIA Open Data",
-    what: "Official WTI and Brent spot prices, weekly US crude inventories and rig counts, used as model features when a key is configured.",
+    what: "Weekly US crude inventories and monthly rig counts, used as model features when a key is configured.",
     when: "Fetched at each training and forecast run.",
   },
   {
@@ -28,7 +28,7 @@ const SOURCES = [
 ]
 
 const SCHEDULE = [
-  ["Market snapshot", "Hourly, Monday–Friday"],
+  ["Backup price snapshot", "A few times a day, Monday–Friday"],
   ["Price forecasts", "22:20 UTC, Monday–Friday, after NYMEX/ICE settlement"],
   ["Model retraining", "Sunday 02:40 UTC"],
 ]

@@ -4,7 +4,7 @@
 
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql)
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38BDF8?style=flat-square&logo=tailwindcss)
@@ -78,7 +78,7 @@ CrudeIQ is a production-grade oil market intelligence web application targeting 
 
 | Layer | Technology |
 |---|---|
-| ML API | FastAPI (Python 3.11) |
+| ML API | FastAPI (Python 3.13) |
 | ML model | PyTorch LSTM + Facebook Prophet |
 | REST API | Next.js API Routes |
 | Database | PostgreSQL 16 |
@@ -204,7 +204,7 @@ The app has two parts: the Next.js dashboard (repo root) and a FastAPI service i
 ### Prerequisites
 
 - Node.js 20+
-- Python 3.11+ (tested with 3.13)
+- Python 3.12 or newer (the scheduled jobs use 3.13)
 
 ### 1. Install
 
@@ -220,7 +220,7 @@ pip install -r backend/requirements.txt
 
 ### 2. API keys (optional)
 
-Live prices come from Yahoo Finance and need no key. EIA, FRED and NewsAPI add extra model features; without keys those sources are skipped and the model trains on Yahoo data only. To use them, create `backend/.env`:
+Live prices come from Yahoo Finance and need no key. EIA (crude stocks, rig counts), FRED (interest rate, dollar, inflation, unemployment) and NewsAPI add extra model features; without keys those sources are skipped and the model trains on Yahoo data only. After adding a key, retrain the models so they use it. To use them, create `backend/.env`:
 
 ```env
 EIA_API_KEY=""
@@ -360,10 +360,10 @@ Production runs on two free services and no always-on Python server:
 - **GitHub Actions** runs the Python jobs on a schedule and publishes their output to the repo's `data` branch:
   - `retrain.yml`: Sunday 02:40 UTC. Retrains all models and publishes `models/` and `forecasts.json`.
   - `forecast.yml`: weekdays 22:20 UTC. Writes `forecasts.json` from the latest models.
-  - `market.yml`: hourly on weekdays. Writes `market.json` and `history-*.json` (no TensorFlow, ~1 min).
+  - `market.yml`: a few times a day on weekdays (GitHub often skips the hourly schedule). Writes `market.json` and `history-*.json`, the backup for live prices (no TensorFlow, ~1 min).
   - `ci.yml`: lint, typecheck, build and a backend compile check on every PR and push to `main`.
   - Every publish first saves the current forecast to `forecast-history.jsonl`, so past forecasts can be checked against real prices.
-- **Vercel (Hobby)** hosts the Next.js app. `/api/forecast`, `/api/market/*` and `/api/model` serve the files from the `data` branch instead of calling FastAPI. `vercel.json` stops Vercel from building the `data` branch itself.
+- **Vercel (Hobby)** hosts the Next.js app. `/api/market/quotes` and `/api/market/history` get prices from Yahoo Finance when someone opens the site, share the answer for a minute (history: five) and fall back to the last snapshot if Yahoo doesn't answer. `/api/forecast` and `/api/model` serve the files from the `data` branch instead of calling FastAPI. `vercel.json` stops Vercel from building the `data` branch itself.
 
 ### One-time setup
 
@@ -381,7 +381,7 @@ Production runs on two free services and no always-on Python server:
 
 ### Optional: live tanker positions (AIS)
 
-The Supply chain map animates tankers along the main sea lanes on its own. To also plot real tankers near the chokepoints, get a free key at [aisstream.io](https://aisstream.io) (sign in with GitHub) and add it as the GitHub Actions secret `AISSTREAM_API_KEY`. The hourly `market` job then writes `tankers.json` to the `data` branch.
+The Supply chain map animates tankers along the main sea lanes on its own. To also plot real tankers near the chokepoints, get a free key at [aisstream.io](https://aisstream.io) (sign in with GitHub) and add it as the GitHub Actions secret `AISSTREAM_API_KEY`. The `market` job then writes `tankers.json` to the `data` branch.
 
 ### Optional: sign-in
 

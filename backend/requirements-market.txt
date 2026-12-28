@@ -1,7 +1,7 @@
-# Minimal dependencies for snapshot_market.py (hourly GitHub Actions job).
-# No TensorFlow, so the install takes seconds instead of minutes.
+# What the price snapshot job (snapshot_market.py) needs. No TensorFlow, so it
+# installs in seconds. requirements.txt builds on this file.
 fastapi==0.115.0
-pandas==3.1.1
-numpy==2.5.4
-yfinance==1.8.0
+pandas==3.1.2
+numpy==2.5.5
+yfinance==1.9.0
 websockets==17.4

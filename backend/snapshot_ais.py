@@ -1,5 +1,5 @@
 """
-Live tanker positions from AIS (run hourly by .github/workflows/market.yml).
+Live tanker positions from AIS (run by .github/workflows/market.yml).
 
 Listens to aisstream.io's free WebSocket feed for a few minutes in boxes
 around the main oil chokepoints and lanes, keeps only tankers (AIS ship types
