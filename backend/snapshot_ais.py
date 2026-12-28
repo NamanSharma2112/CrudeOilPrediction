@@ -152,6 +152,7 @@ def main() -> int:
     # Keep a copy where the local FastAPI /market/tankers endpoint looks for it.
     from config import CACHE_DIR
 
+    os.makedirs(CACHE_DIR, exist_ok=True)
     shutil.copy(path, os.path.join(CACHE_DIR, "tankers.json"))
     return 0
 

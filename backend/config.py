@@ -7,7 +7,6 @@ BACKEND_DIR = Path(__file__).resolve().parent
 
 # Where snapshot_ais.py leaves tanker positions for the local FastAPI server.
 CACHE_DIR = os.getenv("CACHE_DIR", str(BACKEND_DIR / "cache"))
-os.makedirs(CACHE_DIR, exist_ok=True)
 
 # Yahoo Finance tickers the forecast is built from. The first two are the crudes
 # it forecasts; the others are inputs.

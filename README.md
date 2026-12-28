@@ -1,464 +1,156 @@
-# CrudeIQ — Crude Oil Intelligence Dashboard
+# CrudeIQ: crude oil dashboard
 
-> A full-stack oil market intelligence platform with real-time price tracking, ML-powered forecasting, global production analytics, supply chain monitoring, and market intelligence — built with Next.js, FastAPI, and an LSTM price prediction model.
+Live oil prices, a tested five-day forecast for WTI and Brent, US inventories, seasonal patterns, world production and tanker routes. It runs entirely on free services and needs no API keys.
 
-![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi)
-![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql)
-![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=flat-square&logo=redis)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38BDF8?style=flat-square&logo=tailwindcss)
-![License](https://img.shields.io/badge/license-MIT-green?style=flat-square)
+**Live site:** [crude-oil-prediction.vercel.app](https://crude-oil-prediction.vercel.app)
 
----
-
-## Overview
-
-CrudeIQ is a production-grade oil market intelligence web application targeting energy analysts and researchers. It aggregates data from public APIs (EIA, Yahoo Finance, OPEC, World Bank, FRED) and surfaces it across five focused dashboard pages — each designed around a specific analyst workflow. The platform is anchored by an LSTM time-series model that forecasts Brent and WTI crude prices 7 and 30 days ahead, with confidence intervals and a scenario simulator.
-
-**Live demo:** [crudeiq.vercel.app](https://crudeiq.vercel.app) &nbsp;·&nbsp; **API docs:** [/api/docs](https://crudeiq.vercel.app/api/docs)
-
----
-
-## Screenshots
-
-| Dashboard (dark) | Dashboard (light) |
+| Light | Dark |
 |---|---|
-| ![Dashboard, dark theme](./docs/screenshots/dashboard-dark.png) | ![Dashboard, light theme](./docs/screenshots/dashboard-light.png) |
+| ![Overview page, light theme](./docs/screenshots/dashboard-light.png) | ![Overview page, dark theme](./docs/screenshots/dashboard-dark.png) |
+| ![Forecasting page](./docs/screenshots/forecasting.png) | ![Markets page](./docs/screenshots/markets.png) |
 
-| Trade flows map | Chokepoints map | Mobile |
+## Pages
+
+- **Overview**: live prices, price history, the forecast, tanker routes and world production.
+- **Forecasting**: the next five trading days with a likely range, forecast against actual price for the last six months, and how the models did in their test.
+- **Markets**: WTI and Brent from one month to five years, the gap between them, other markets, US crude inventories against their five-year range, and price moves by calendar month.
+- **Production**: oil production by country.
+- **Supply chain**: tanker routes and the straits they pass through.
+
+Charts have a table view and a CSV download. The bell at the top sets price alerts; they are saved in the browser and checked while the site is open in a tab.
+
+## The forecast
+
+Oil prices are close to unpredictable, so every forecast here has to beat the simplest one there is: "the price stays the same".
+
+1. Three models (Ridge regression, XGBoost and LightGBM) learn percentage moves over five trading days from the last five years of oil, gold, dollar and stock prices. The forecast is their average.
+2. Every weekday they are tested on the last 500 trading days, training again for each month with only what was known at the time.
+3. The models' forecast is published only if it was closer to the real price than "the price stays the same", by a margin that luck would produce less than 5% of the time (Diebold-Mariano test). Otherwise the site shows the last closing price and says that no model beats it.
+4. The likely range comes from past moves over the same number of days, scaled to how much the price is swinging now. It is made to contain the price 8 times out of 10.
+
+Test results on 28 December 2026, for forecasts made from December 2024 to December 2026:
+
+| Average error, five trading days ahead | WTI | Brent |
 |---|---|---|
-| ![Trade flows](./docs/screenshots/map-trade-flows.png) | ![Chokepoints](./docs/screenshots/map-chokepoints.png) | ![Mobile](./docs/screenshots/dashboard-mobile.png) |
+| "The price stays the same" | 4.82% | 4.73% |
+| Average of the three models | 4.97% | 4.94% |
+| Price ended inside the likely range | 79% | 79% |
 
----
+So no model is published at the moment. The Forecasting page always shows the latest test.
 
-## Features
+Futures contracts expire every month, and the next one trades at a different price. The models learn from moves within one contract, so a switch between contracts doesn't look like a price move. The code is in [`backend/model.py`](./backend/model.py), [`backend/forecasting.py`](./backend/forecasting.py) and [`backend/contracts.py`](./backend/contracts.py).
 
-### Dashboard pages
-
-**Overview** — Command centre with live Brent/WTI metric cards, 7-day sparklines, OPEC+ quota gauge, ML forecast badge, chokepoint status pills, EIA inventory bars, and market sentiment indicator. Refetches every 60 seconds via React Query.
-
-**Price forecasting** — Full-width Recharts `ComposedChart` showing historical prices overlaid with a dashed forecast line and shaded 95% confidence band. Includes model accuracy stats (MAE, RMSE, MAPE, direction accuracy), a feature importance bar chart, a scenario simulator with sliders, and a price driver event timeline. Supports 1W / 1M / 3M / 1Y / 5Y ranges, Brent/WTI toggle, and CSV export.
-
-**Production & reserves** — D3 choropleth world map with production/reserves/R:P ratio toggle. Click any country to open a drill-down side panel. Includes a ranked horizontal bar chart for top producers, a stacked OPEC vs non-OPEC area chart, and a TanStack Table with sortable YoY change data for all countries.
-
-**Supply chain** — Live chokepoint status cards (Malacca, Hormuz, Suez, Bab el-Mandeb, Panama), a D3 Sankey trade flow diagram (exporter → importer), VLCC/Suezmax tanker rate line charts, IEA strategic reserve levels, and EIA weekly crude inventory with 5-year average overlay.
-
-**Market intelligence** — Brent/WTI spread chart, oil–USD DXY scatter plot with R² badge, Brent forward futures curve with contango/backwardation detection, NLP-scored news sentiment feed, and a seasonal price heatmap (3 years × 12 months).
-
-### ML model
-
-- LSTM (Long Short-Term Memory) time-series model trained on EIA weekly Brent/WTI data
-- 7-day and 30-day price forecasts with 95% confidence intervals
-- SHAP-based feature importance (OPEC output, USD index, inventory change, demand estimate, rig count)
-- Interactive scenario simulator — adjust OPEC cut %, USD index, demand growth → receive updated forecast
-- Automated weekly retraining via cron job
-- Served through a FastAPI `/predict` endpoint with sub-200ms p95 latency
-
----
-
-## Tech stack
-
-### Frontend
-
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 15 (App Router) |
-| Language | TypeScript |
-| Styling | Tailwind CSS v3 |
-| Component library | shadcn/ui |
-| Data fetching | TanStack React Query v5 |
-| Charts | Recharts (most charts), D3.js (choropleth map, Sankey) |
-| Tables | TanStack Table v8 |
-| Animations | Framer Motion |
-| Icons | Lucide React |
-| Notifications | Sonner |
-
-### Backend
-
-| Layer | Technology |
-|---|---|
-| ML API | FastAPI (Python 3.13) |
-| ML model | PyTorch LSTM + Facebook Prophet |
-| REST API | Next.js API Routes |
-| Database | PostgreSQL 16 |
-| Cache | Redis 7 |
-| ORM | Prisma |
-
-### Infrastructure
-
-| Concern | Service |
-|---|---|
-| Frontend hosting | Vercel |
-| Backend hosting | Railway |
-| Database hosting | Supabase |
-| Cache hosting | Upstash Redis |
-| ML model storage | Hugging Face Hub |
-| CI / CD | GitHub Actions |
-
----
-
-## Data sources
-
-| Source | Data | Refresh cadence |
-|---|---|---|
-| [EIA Open Data API](https://www.eia.gov/opendata/) | Crude prices, inventory, production | Daily / Weekly |
-| [Yahoo Finance](https://finance.yahoo.com) | Brent/WTI spot, futures curve, DXY | Real-time (60s poll) |
-| [OPEC Annual Statistical Bulletin](https://www.opec.org/opec_web/en/publications/202.htm) | Reserves, quota, member output | Annual + monthly |
-| [World Bank API](https://data.worldbank.org) | Country-level production, GDP | Annual |
-| [FRED (St. Louis Fed)](https://fred.stlouisfed.org) | Macroeconomic indicators | Weekly / Monthly |
-| [Baker Hughes Rig Count](https://rigcount.bakerhughes.com) | US/international rig count | Weekly (Friday) |
-| [Baltic Exchange](https://www.balticexchange.com) | VLCC / Suezmax tanker rates | Daily |
-| [IEA Oil Market Report](https://www.iea.org/reports/oil-market-report) | Demand forecasts, SPR levels | Monthly |
-| [NewsAPI](https://newsapi.org) | Oil market headlines for NLP | Every 15 min |
-
----
-
-## Project structure
+## How it works
 
 ```
-crudeiq/
-├── src/
-│   ├── app/                        # Next.js App Router pages
-│   │   ├── layout.tsx              # Root layout — sidebar + header
-│   │   ├── overview/page.tsx
-│   │   ├── forecasting/page.tsx
-│   │   ├── production/page.tsx
-│   │   ├── supply-chain/page.tsx
-│   │   └── market/page.tsx
-│   │
-│   ├── components/
-│   │   ├── layout/
-│   │   │   ├── AppSidebar.tsx      # shadcn sidebar — 3 nav groups
-│   │   │   ├── Header.tsx
-│   │   │   └── PageWrapper.tsx
-│   │   ├── charts/
-│   │   │   ├── PriceLineChart.tsx  # Hero chart — ComposedChart + forecast
-│   │   │   ├── SparklineChart.tsx
-│   │   │   ├── ChoroplethMap.tsx   # D3 world-atlas choropleth
-│   │   │   ├── SankeyChart.tsx     # d3-sankey trade flows
-│   │   │   ├── AreaStackChart.tsx
-│   │   │   └── FuturesCurveChart.tsx
-│   │   ├── widgets/
-│   │   │   ├── MetricCard.tsx      # Core primitive — used on every page
-│   │   │   ├── ForecastBadge.tsx
-│   │   │   ├── AlertBanner.tsx
-│   │   │   ├── ChokepointPill.tsx
-│   │   │   ├── SentimentGauge.tsx
-│   │   │   └── DisruptionTimeline.tsx
-│   │   └── shared/
-│   │       ├── LoadingSkeleton.tsx
-│   │       ├── ErrorCard.tsx
-│   │       └── TimeRangePicker.tsx
-│   │
-│   ├── hooks/
-│   │   ├── useOilPrice.ts          # React Query — EIA + Yahoo Finance
-│   │   ├── useForecast.ts          # Calls /api/predict (FastAPI)
-│   │   ├── useProduction.ts
-│   │   └── useChokepoints.ts
-│   │
-│   ├── lib/
-│   │   ├── api.ts                  # All fetch wrappers
-│   │   ├── formatters.ts           # Price, date, mb/d formatters
-│   │   └── constants.ts            # Chokepoint definitions, country codes
-│   │
-│   └── styles/
-│       └── globals.css             # CSS variables, Tailwind base
-│
-├── ml/                             # FastAPI + ML model (Python)
-│   ├── main.py                     # FastAPI app entry point
-│   ├── model/
-│   │   ├── lstm.py                 # LSTM architecture (PyTorch)
-│   │   ├── prophet_model.py        # Facebook Prophet baseline
-│   │   ├── train.py                # Training script
-│   │   └── evaluate.py             # MAE, RMSE, MAPE, direction accuracy
-│   ├── routes/
-│   │   ├── predict.py              # POST /predict
-│   │   └── sentiment.py            # POST /sentiment
-│   ├── data/
-│   │   └── fetch_eia.py            # EIA data ingestion
-│   └── requirements.txt
-│
-├── prisma/
-│   └── schema.prisma               # DB schema — prices, alerts, watchlist
-│
-├── .github/
-│   └── workflows/
-│       ├── ci.yml                  # Lint + type-check + test on PR
-│       └── retrain.yml             # Weekly model retraining (cron Mon 00:00)
-│
-├── docs/
-│   └── screenshots/
-│
-├── tailwind.config.ts
-├── next.config.ts
-└── docker-compose.yml              # Local dev — Postgres + Redis
+Yahoo Finance ──────────────── live prices ───────────────┐
+      │                                                   ▼
+      └─► GitHub Actions (Python) ─► `data` branch ─► Next.js on Vercel
+EIA ────►  forecast.yml, market.yml     JSON files
 ```
 
----
+- **Site**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Recharts, d3-geo and [meridian-ui](https://github.com/NamanSharma2112/Maps) maps.
+- **Forecast**: Python 3.13 with pandas, scikit-learn, XGBoost and LightGBM.
+- **No server or database**: scheduled jobs write JSON files to the `data` branch, and the site reads them. Live prices come straight from Yahoo Finance, shared between visitors for a minute, with the last published snapshot as the backup.
 
-## Getting started
+| Workflow | When | What it does |
+|---|---|---|
+| `forecast.yml` | Weekdays, 22:20 UTC | Tests the models and writes `forecasts.json`, `seasonality.json` and `inventories.json` |
+| `market.yml` | A few times a day on weekdays (scheduled hourly; GitHub skips many runs) | Writes `market.json` and `history-*.json`, the backup of the prices, and `tankers.json` if a key is set |
+| `ci.yml` | Pull requests and pushes to `main` | Lint, types, tests and build |
 
-The app has two parts: the Next.js dashboard (repo root) and a FastAPI service in `backend/` that serves live market data and the ML forecasts. The dashboard proxies to it through `/api/forecast` and `/api/market/*`.
+Before a forecast is replaced it is added to `forecast-history.jsonl` on the `data` branch. The Forecasting page compares those forecasts with the real prices.
 
-### Prerequisites
+| Data | Source |
+|---|---|
+| Prices | [Yahoo Finance](https://finance.yahoo.com), delayed |
+| US crude inventories | [US Energy Information Administration](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W), weekly |
+| Production by country, chokepoint volumes | Fixed approximate figures for 2023 in `app/libs` |
+| Tanker positions (optional) | [aisstream.io](https://aisstream.io) |
 
-- Node.js 20+
-- Python 3.12 or newer (the scheduled jobs use 3.13)
+## Run it locally
 
-### 1. Install
+You need Node.js 22.18 or newer.
 
 ```bash
 git clone https://github.com/NamanSharma2112/CrudeOilPrediction.git
 cd CrudeOilPrediction
 npm install
+```
 
+To work on the site only, create `.env.local` with this line. The site then uses live prices and the published forecast:
+
+```env
+DATA_BASE_URL=https://raw.githubusercontent.com/NamanSharma2112/CrudeOilPrediction/data
+```
+
+```bash
+npm run dev                        # http://localhost:3000
+```
+
+To work on the forecast too, leave that line out and start the Python API as well (Python 3.13):
+
+```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r backend/requirements.txt
-```
-
-### 2. API keys (optional)
-
-Live prices come from Yahoo Finance and need no key. EIA (crude stocks, rig counts), FRED (interest rate, dollar, inflation, unemployment) and NewsAPI add extra model features; without keys those sources are skipped and the model trains on Yahoo data only. After adding a key, retrain the models so they use it. To use them, create `backend/.env`:
-
-```env
-EIA_API_KEY=""
-FRED_API_KEY=""
-NEWS_API_KEY=""
-```
-
-### 3. Train the models (first run, ~5 min on CPU)
-
-```bash
 cd backend
-python retrain.py                  # WTI/Brent x 1-day/7-day; artifacts go to backend/models/
+python -m uvicorn main:app --port 8000
 ```
 
-### 4. Start both servers
+`npm run dev` gets its data from that API. The first forecast takes a few seconds.
+
+### Checks
 
 ```bash
-# Terminal 1 — FastAPI (port 8000), docs at http://localhost:8000/docs
-cd backend
-uvicorn main:app --port 8000
+npm run lint
+npm run typecheck
+npm test                           # tests/
+npm run build
 
-# Terminal 2 — Next.js (port 3000)
-npm run dev
+pip install pytest
+cd backend && python -m pytest     # backend/tests/
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Set `FASTAPI_URL` if the backend runs somewhere other than `http://localhost:8000`, or to use it from a production build (`npm run build && npm start`), which otherwise reads the published data described under [Deployment](#deployment-free).
+To write the published files yourself, run `python predict_batch.py --out ../data-out` in `backend`.
 
-### Backend endpoints
+## Deploy your own copy
 
-| Method | Path | What it returns |
+1. Fork the repository. Under **Settings → Actions → General → Workflow permissions**, choose *Read and write permissions*.
+2. In the **Actions** tab, enable workflows, then run **market** and **forecast** once with *Run workflow*. This creates the `data` branch.
+3. Import the repository in Vercel with the default settings and set `DATA_BASE_URL` to `https://raw.githubusercontent.com/<owner>/<repo>/data`.
+
+This repository's own deployment needs no settings. Everything below is optional and listed in [`.env.example`](./.env.example):
+
+| Setting | Where | What for |
 |---|---|---|
-| GET | `/market/quotes` | Latest price, day change and 30-day sparkline for WTI, Brent, natural gas, gasoline, heating oil, DXY, gold, S&P 500 (cached 60 s) |
-| GET | `/market/history?range=1M\|3M\|6M\|1Y\|5Y` | Daily closes for the same instruments plus the Brent–WTI spread (cached 5 min) |
-| POST | `/forecast` | Stacked-ensemble forecast (see API below) |
-| POST | `/retrain` · GET `/retrain/status` | Trigger / check retraining (also runs weekly, Sunday 02:00 UTC) |
-| GET | `/health` | Service and model status |
+| `DATA_READ_TOKEN` | Vercel | Private repositories: a fine-grained token with read-only *Contents* access |
+| `AISSTREAM_API_KEY` | GitHub Actions secret | Real tanker positions on the map, with a free key from [aisstream.io](https://aisstream.io) |
+| `AUTH_SECRET` | Vercel | Sign-in: any random string of 32 or more characters, for example from `npx auth secret` |
+| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | Vercel | Sign-in with a [GitHub OAuth app](https://github.com/settings/developers). Callback URL: `https://<your-domain>/api/auth/callback/github` |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Vercel | Sign-in with a Google OAuth client. Redirect URI: `https://<your-domain>/api/auth/callback/google` |
 
----
+The Sign in button appears once `AUTH_SECRET` and one provider are set. No page requires an account.
 
-## ML model details
-
-### Architecture
-
-The price forecasting model is a stacked two-layer LSTM with dropout regularisation, trained on weekly EIA Brent/WTI closing prices from 2010 to present. A Facebook Prophet model runs in parallel as a baseline, and the final forecast is an ensemble weighted by rolling RMSE on a 90-day validation window.
+## Project structure
 
 ```
-Input features (7-day lookback window):
-  - Closing price (Brent / WTI)
-  - EIA crude inventory change (weekly)
-  - Baker Hughes US rig count
-  - USD DXY index
-  - OPEC production estimate
-  - Global demand estimate (IEA)
-
-Architecture:
-  LSTM(input=6, hidden=128, layers=2, dropout=0.2)
-  → Linear(128, 64)
-  → ReLU
-  → Linear(64, horizon)   # horizon = 7 or 30 days
-
-Output:
-  - Point forecast (mean)
-  - Lower / upper 95% CI (Monte Carlo dropout, 200 forward passes)
+app/                    pages, API routes (app/api), hooks and helpers (app/libs)
+components/dashboard/   charts, maps and panels
+backend/                forecast, data jobs and the local API
+backend/tests/, tests/  tests for the Python code and for the site
+.github/                workflows and the script that publishes the data
+crudeoil.ipynb          the notebook the project started from
 ```
-
-### Performance (test set, Jan 2024 – Mar 2025)
-
-| Metric | Brent | WTI |
-|---|---|---|
-| MAE | $1.82 | $1.74 |
-| RMSE | $2.41 | $2.28 |
-| MAPE | 2.1% | 2.0% |
-| Direction accuracy | 68% | 66% |
-
-### Retraining
-
-The model retrains automatically every Monday at 00:00 UTC via a GitHub Actions cron workflow (`.github/workflows/retrain.yml`). New weights are pushed to Hugging Face Hub and the FastAPI service hot-reloads them without downtime.
-
-### API
-
-```
-POST /predict
-Content-Type: application/json
-
-{
-  "symbol": "brent",          // "brent" | "wti"
-  "horizon": 7,               // 7 | 30 (days)
-  "overrides": {              // optional scenario overrides
-    "opec_cut_pct": 0.05,
-    "usd_index": 104.5,
-    "demand_growth": 1.2
-  }
-}
-
-Response:
-{
-  "symbol": "brent",
-  "horizon": 7,
-  "forecast": [84.2, 84.8, 85.1, ...],   // daily prices
-  "lower_ci": [82.1, 82.6, 82.9, ...],
-  "upper_ci": [86.3, 87.0, 87.3, ...],
-  "direction": "bullish",
-  "confidence": 0.72,
-  "model_version": "lstm-v3.2",
-  "retrained_at": "2026-03-24T00:00:00Z"
-}
-```
-
----
-
-## Design system
-
-The dashboard uses a dark-mode-first design with an oil amber primary accent, built on top of shadcn/ui component primitives.
-
-```
-Color palette:
-  --oil-navy:    #0A0F1E   (page background)
-  --oil-card:    #111827   (card background)
-  --oil-elevated:#1C2333   (hover / elevated surfaces)
-  --oil-amber:   #F59E0B   (primary accent — prices, highlights)
-  --oil-up:      #10B981   (positive delta — green)
-  --oil-down:    #EF4444   (negative delta — red)
-  --oil-warn:    #F59E0B   (warning state — amber)
-
-Typography:
-  Display / headings: DM Serif Display
-  UI / body:          IBM Plex Sans
-  Monospace:          JetBrains Mono (price tickers, code)
-```
-
----
-
-## Deployment (free)
-
-Production runs on two free services and no always-on Python server:
-
-- **GitHub Actions** runs the Python jobs on a schedule and publishes their output to the repo's `data` branch:
-  - `retrain.yml`: Sunday 02:40 UTC. Retrains all models and publishes `models/` and `forecasts.json`.
-  - `forecast.yml`: weekdays 22:20 UTC. Writes `forecasts.json` from the latest models.
-  - `market.yml`: a few times a day on weekdays (GitHub often skips the hourly schedule). Writes `market.json` and `history-*.json`, the backup for live prices (no TensorFlow, ~1 min).
-  - `ci.yml`: lint, typecheck, build and a backend compile check on every PR and push to `main`.
-  - Every publish first saves the current forecast to `forecast-history.jsonl`, so past forecasts can be checked against real prices.
-- **Vercel (Hobby)** hosts the Next.js app. `/api/market/quotes` and `/api/market/history` get prices from Yahoo Finance when someone opens the site, share the answer for a minute (history: five) and fall back to the last snapshot if Yahoo doesn't answer. `/api/forecast` and `/api/model` serve the files from the `data` branch instead of calling FastAPI. `vercel.json` stops Vercel from building the `data` branch itself.
-
-### One-time setup
-
-1. Get free keys from [EIA](https://www.eia.gov/opendata/register.php) and [FRED](https://fredaccount.stlouisfed.org/apikeys). Both are optional, but they add features the model otherwise lacks.
-2. In GitHub, go to **Settings → Secrets and variables → Actions** and add `EIA_API_KEY` and `FRED_API_KEY`. Under **Settings → Actions → General → Workflow permissions**, choose *Read and write permissions*.
-3. Merge to `main`, then in the **Actions** tab run **retrain**, then **market**, with *Run workflow*. This creates the `data` branch.
-4. Import the repo in Vercel (framework: Next.js, default settings). It needs no environment variables, because production builds read this repo's `data` branch. Two are there for other setups:
-
-| Variable | When to set it |
-|---|---|
-| `DATA_BASE_URL` | Forks: `https://raw.githubusercontent.com/<owner>/<repo>/data`, to read your own `data` branch |
-| `DATA_READ_TOKEN` | Private repos: a fine-grained token with read-only *Contents* access to the repo |
-
-5. Deploy, then check `https://<your-app>.vercel.app/api/market/quotes`.
-
-### Optional: live tanker positions (AIS)
-
-The Supply chain map animates tankers along the main sea lanes on its own. To also plot real tankers near the chokepoints, get a free key at [aisstream.io](https://aisstream.io) (sign in with GitHub) and add it as the GitHub Actions secret `AISSTREAM_API_KEY`. The `market` job then writes `tankers.json` to the `data` branch.
-
-### Optional: sign-in
-
-Sign-in uses [Auth.js](https://authjs.dev) with GitHub and/or Google, keeps sessions in signed cookies (no database), and is never required to use the app. To turn it on, add these to Vercel's environment variables and redeploy:
-
-| Variable | Where to get it |
-|---|---|
-| `AUTH_SECRET` | Run `npx auth secret`, or any random 32+ character string |
-| `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` | [GitHub → Settings → Developer settings → OAuth Apps → New OAuth App](https://github.com/settings/developers). Callback URL: `https://<your-domain>/api/auth/callback/github` |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Optional. Google Cloud console → APIs & Services → Credentials → OAuth client ID (web). Redirect URI: `https://<your-domain>/api/auth/callback/google` |
-
-All variables are listed in [`.env.example`](./.env.example).
-
-Leave `FASTAPI_URL` unset on Vercel. Set it only if you host the FastAPI service yourself (for example on Google Cloud Run with 2 GiB of memory). In that case also set `RETRAIN_TOKEN` there, which `POST /retrain` then requires in the `X-Retrain-Token` header, and `DISABLE_SCHEDULER=1` so retraining stays in GitHub Actions.
-
-Don't add `NEWS_API_KEY` to production: NewsAPI's free plan is for development only.
-
----
-
-## Development scripts
-
-```bash
-npm run dev          # Start Next.js dev server
-npm run build        # Production build
-npm run lint         # ESLint
-npm run typecheck    # tsc --noEmit
-
-# ML (from backend/)
-python retrain.py                          # Fetch data and retrain all models
-python predict_batch.py --out ../data-out  # Write forecasts.json
-python snapshot_market.py --out ../data-out  # Write market.json + history-*.json
-uvicorn main:app --port 8000               # Serve the API locally
-```
-
----
-
-## Roadmap
-
-- [ ] WebSocket support for sub-second price streaming
-- [ ] User authentication — saved watchlist, custom price alerts
-- [ ] PDF report export (weekly oil market summary)
-- [ ] Mobile-responsive layout passes
-- [ ] Multi-commodity support (natural gas, LNG, refined products)
-- [ ] Geopolitical risk score model (separate NLP classifier)
-- [ ] Portfolio P&L tracker for oil futures positions
-
----
-
-## Contributing
-
-Pull requests are welcome. For significant changes, please open an issue first to discuss what you'd like to change.
-
-```bash
-# Fork the repo, then:
-git checkout -b feature/your-feature
-git commit -m "feat: your feature description"
-git push origin feature/your-feature
-# Open a PR against main
-```
-
-Please run `npm run lint && npm run typecheck` before submitting.
-
----
 
 ## License
 
-[MIT](./LICENSE)
-
----
+MIT
 
 ## Author
 
-**Naman Sharma** — Design Engineer  
-[GitHub](https://github.com/NamanSharma2112) · [Peerlist](https://peerlist.io/namansharma) · [X / Twitter](https://x.com/namansharma)
-
-
+**Naman Sharma**, Design Engineer: [GitHub](https://github.com/NamanSharma2112) · [Peerlist](https://peerlist.io/namansharma) · [X / Twitter](https://x.com/namansharma)
 
 ---
 
-*Data provided by EIA, Yahoo Finance, OPEC, World Bank, FRED, Baker Hughes, Baltic Exchange, IEA, and NewsAPI. This application is for informational purposes only and does not constitute financial or investment advice.*
+*For information only, not investment advice. Prices are delayed and may be wrong.*
