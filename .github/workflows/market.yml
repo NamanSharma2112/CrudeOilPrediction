@@ -1,6 +1,8 @@
 name: market
 
-# Hourly price snapshot (quotes + history) for the deployed dashboard.
+# Price snapshot (quotes + history). The deployed dashboard gets live prices from
+# Yahoo Finance and shows this snapshot when that fails. GitHub starts scheduled
+# jobs late or skips them, so expect a few snapshots a day rather than 24.
 on:
   schedule:
     - cron: "7 * * * 1-5" # hourly, Mon–Fri (UTC)

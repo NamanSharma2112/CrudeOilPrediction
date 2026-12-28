@@ -19,12 +19,13 @@ import time
 from datetime import datetime, timezone
 
 import pandas as pd
-import yfinance as yf
 from fastapi import APIRouter, HTTPException, Query
+
+from yahoo import fetch_daily_bars
 
 router = APIRouter(prefix="/market", tags=["market"])
 
-# key -> (ticker, display name, unit)
+# key -> (ticker, display name, unit). Keep in step with app/libs/yahoo.ts.
 INSTRUMENTS = {
     "wti": ("CL=F", "WTI Crude", "$/bbl"),
     "brent": ("BZ=F", "Brent Crude", "$/bbl"),
@@ -67,55 +68,16 @@ def _clean(v) -> float | None:
     return None if math.isnan(f) or math.isinf(f) else round(f, 4)
 
 
-def _download_closes(period: str, interval: str) -> pd.DataFrame:
-    tickers = [t for t, _, _ in INSTRUMENTS.values()]
-    raw = yf.download(
-        tickers,
-        period=period,
-        interval=interval,
-        auto_adjust=False,
-        progress=False,
-        group_by="ticker",
-        threads=True,
-    )
-    if raw is None or raw.empty:
-        raise HTTPException(status_code=502, detail="No data returned from Yahoo Finance")
-
-    closes = {}
-    for key, (ticker, _, _) in INSTRUMENTS.items():
-        if ticker in raw.columns.get_level_values(0):
-            closes[key] = raw[ticker]["Close"]
-    df = pd.DataFrame(closes)
-    df.index = pd.to_datetime(df.index)
-    return df.sort_index()
-
-
 def _build_quotes() -> dict:
-    daily = _download_closes("3mo", "1d")
-    try:
-        intraday = _download_closes("5d", "5m")
-    except Exception:
-        intraday = pd.DataFrame()
-
     quotes = []
     for key, (ticker, name, unit) in INSTRUMENTS.items():
-        if key not in daily.columns:
-            continue
-        series = daily[key].dropna()
-        if len(series) < 2:
-            continue
-
-        price = float(series.iloc[-1])
-        as_of = series.index[-1]
-        # Prefer the freshest intraday print when available.
-        if key in intraday.columns:
-            live = intraday[key].dropna()
-            if len(live):
-                price = float(live.iloc[-1])
-                as_of = live.index[-1]
-
-        prev_close = float(series.iloc[-2])
-        change = price - prev_close
+        bars, latest = fetch_daily_bars(ticker, period="3mo")
+        price = latest["regularMarketPrice"]
+        # Yahoo's own day change compares prices of the same futures contract.
+        # Comparing the last two closes here would show a false move whenever
+        # the price switches to the next contract.
+        change_pct = latest.get("regularMarketChangePercent")
+        change = None if change_pct is None else price - price / (1 + change_pct / 100)
         quotes.append(
             {
                 "key": key,
@@ -124,27 +86,30 @@ def _build_quotes() -> dict:
                 "unit": unit,
                 "price": _clean(price),
                 "change": _clean(change),
-                "change_pct": _clean(change / prev_close * 100 if prev_close else None),
-                "as_of": pd.Timestamp(as_of).isoformat(),
+                "change_pct": _clean(change_pct),
+                "as_of": latest["regularMarketTime"].isoformat(),
                 "spark": [
                     {"date": d.strftime("%Y-%m-%d"), "value": _clean(v)}
-                    for d, v in series.tail(30).items()
+                    for d, v in bars["Close"].dropna().tail(30).items()
                 ],
             }
         )
-
     return {"quotes": quotes, "fetched_at": datetime.now(timezone.utc).isoformat()}
 
 
 def _build_history(range_key: str) -> dict:
-    df = _download_closes(RANGE_TO_PERIOD[range_key], "1d").ffill().dropna(subset=["wti", "brent"])
+    period = RANGE_TO_PERIOD[range_key]
+    closes = {
+        key: fetch_daily_bars(ticker, period=period)[0]["Close"]
+        for key, (ticker, _, _) in INSTRUMENTS.items()
+    }
+    df = pd.DataFrame(closes).sort_index().ffill().dropna(subset=["wti", "brent"])
     rows = []
     for d, r in df.iterrows():
         row = {"date": d.strftime("%Y-%m-%d")}
         for col in df.columns:
             row[col] = _clean(r[col])
-        if row.get("wti") is not None and row.get("brent") is not None:
-            row["spread"] = _clean(row["brent"] - row["wti"])
+        row["spread"] = _clean(row["brent"] - row["wti"])
         rows.append(row)
     return {"range": range_key, "rows": rows, "fetched_at": datetime.now(timezone.utc).isoformat()}
 
@@ -153,8 +118,6 @@ def _build_history(range_key: str) -> dict:
 def market_quotes():
     try:
         return _cached("quotes", QUOTES_TTL, _build_quotes)
-    except HTTPException:
-        raise
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Market data error: {exc}")
 
@@ -163,8 +126,6 @@ def market_quotes():
 def market_history(range: str = Query("1Y", pattern="^(1M|3M|6M|1Y|5Y)$")):
     try:
         return _cached(f"history:{range}", HISTORY_TTL, lambda: _build_history(range))
-    except HTTPException:
-        raise
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Market data error: {exc}")
 
