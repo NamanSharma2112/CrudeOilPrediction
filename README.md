@@ -246,7 +246,7 @@ uvicorn main:app --port 8000
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Set `FASTAPI_URL` if the backend runs somewhere other than `http://localhost:8000`.
+Open [http://localhost:3000](http://localhost:3000). Set `FASTAPI_URL` if the backend runs somewhere other than `http://localhost:8000`, or to use it from a production build (`npm run build && npm start`), which otherwise reads the published data described under [Deployment](#deployment-free).
 
 ### Backend endpoints
 
@@ -362,19 +362,19 @@ Production runs on two free services and no always-on Python server:
   - `forecast.yml`: weekdays 22:20 UTC. Writes `forecasts.json` from the latest models.
   - `market.yml`: hourly on weekdays. Writes `market.json` and `history-*.json` (no TensorFlow, ~1 min).
   - `ci.yml`: lint, typecheck, build and a backend compile check on every PR and push to `main`.
-- **Vercel (Hobby)** hosts the Next.js app. When `DATA_BASE_URL` is set, `/api/forecast` and `/api/market/*` serve the files from the `data` branch instead of calling FastAPI.
+- **Vercel (Hobby)** hosts the Next.js app. `/api/forecast`, `/api/market/*` and `/api/model` serve the files from the `data` branch instead of calling FastAPI.
 
 ### One-time setup
 
 1. Get free keys from [EIA](https://www.eia.gov/opendata/register.php) and [FRED](https://fredaccount.stlouisfed.org/apikeys). Both are optional, but they add features the model otherwise lacks.
 2. In GitHub, go to **Settings → Secrets and variables → Actions** and add `EIA_API_KEY` and `FRED_API_KEY`. Under **Settings → Actions → General → Workflow permissions**, choose *Read and write permissions*.
 3. Merge to `main`, then in the **Actions** tab run **retrain**, then **market**, with *Run workflow*. This creates the `data` branch.
-4. Import the repo in Vercel (framework: Next.js, default settings) and set these environment variables:
+4. Import the repo in Vercel (framework: Next.js, default settings). It needs no environment variables, because production builds read this repo's `data` branch. Two are there for other setups:
 
-| Variable | Value |
+| Variable | When to set it |
 |---|---|
-| `DATA_BASE_URL` | `https://raw.githubusercontent.com/NamanSharma2112/CrudeOilPrediction/data` |
-| `DATA_READ_TOKEN` | Private repos only: a fine-grained token with read-only *Contents* access to this repo |
+| `DATA_BASE_URL` | Forks: `https://raw.githubusercontent.com/<owner>/<repo>/data`, to read your own `data` branch |
+| `DATA_READ_TOKEN` | Private repos: a fine-grained token with read-only *Contents* access to the repo |
 
 5. Deploy, then check `https://<your-app>.vercel.app/api/market/quotes`.
 
