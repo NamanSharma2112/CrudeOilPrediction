@@ -18,17 +18,19 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
 
   backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Byte-compile backend
-        run: python -m compileall -q backend
-      - name: Check shell scripts
-        run: bash -n .github/scripts/data-branch.sh
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements.txt pytest==9.2.0
+      - run: python -m pytest
+        working-directory: backend

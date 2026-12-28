@@ -1,5 +1,3 @@
-"use client"
-
 import { ProductionMap } from "@/components/dashboard/Maps"
 import { PageHeader } from "@/components/dashboard/PageHeader"
 

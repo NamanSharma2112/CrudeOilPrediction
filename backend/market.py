@@ -46,7 +46,7 @@ _cache: dict[str, tuple[float, object]] = {}
 _lock = threading.Lock()
 
 
-def _cached(key: str, ttl: int, fn):
+def cached(key: str, ttl: int, fn):
     now = time.time()
     with _lock:
         hit = _cache.get(key)
@@ -117,7 +117,7 @@ def _build_history(range_key: str) -> dict:
 @router.get("/quotes")
 def market_quotes():
     try:
-        return _cached("quotes", QUOTES_TTL, _build_quotes)
+        return cached("quotes", QUOTES_TTL, _build_quotes)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Market data error: {exc}")
 
@@ -125,7 +125,7 @@ def market_quotes():
 @router.get("/history")
 def market_history(range: str = Query("1Y", pattern="^(1M|3M|6M|1Y|5Y)$")):
     try:
-        return _cached(f"history:{range}", HISTORY_TTL, lambda: _build_history(range))
+        return cached(f"history:{range}", HISTORY_TTL, lambda: _build_history(range))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Market data error: {exc}")
 

@@ -1,4 +1,4 @@
-# What the price snapshot job (snapshot_market.py) needs. No TensorFlow, so it
+# What the price snapshot job (snapshot_market.py) needs, without the models, so it
 # installs in seconds. requirements.txt builds on this file.
 fastapi==0.115.0
 pandas==3.1.2

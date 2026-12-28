@@ -1,73 +1,53 @@
 """
-Batch forecast job (run daily by .github/workflows/forecast.yml).
+Daily forecast job (run by .github/workflows/forecast.yml).
 
-Loads the trained models from MODEL_DIR, forecasts every symbol x horizon the
-dashboard offers, and writes them to <out>/forecasts.json:
+Downloads prices, tests and trains the models, and writes what the site reads:
 
-    {
-      "generated_at": "...",
-      "forecasts": { "wti_7": {...ForecastResponse...}, "wti_30": {...}, ... }
-    }
+    <out>/forecasts.json     forecast, accuracy and past forecasts of both crudes
+    <out>/seasonality.json   price moves per calendar month
+    <out>/inventories.json   US crude inventories against their five-year range
+
+<out>/forecast-history.jsonl holds the forecasts published before, if it exists.
 
 Usage:  python predict_batch.py --out ../data-out
 """
 
 import argparse
 import json
-import os
-import sys
-from datetime import datetime, timezone
+from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from data_ingestion import fetch_all_data
-from forecasting import HORIZONS, SYMBOLS, build_forecast
-from model import check_models_exist
+from data_ingestion import fetch_trading_days
+from forecasting import build_files
+from inventories import fetch_inventories
 
 
-def main() -> int:
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--out", required=True, help="Directory to write forecasts.json into")
-    args = parser.parse_args()
+    parser.add_argument("--out", required=True, type=Path, help="Directory for the JSON files")
+    out = parser.parse_args().out
+    out.mkdir(parents=True, exist_ok=True)
 
-    if not check_models_exist():
-        print("[BATCH] No trained models found in MODEL_DIR. Run retrain.py first.")
-        return 1
+    history = out / "forecast-history.jsonl"
+    runs = [json.loads(line) for line in history.open()] if history.exists() else []
+    files = build_files(fetch_trading_days(), runs)
+    for crude, forecast in files["forecasts.json"]["forecasts"].items():
+        accuracy = files["forecasts.json"]["accuracy"][crude]
+        errors = ", ".join(f"{model['name']} {model['error_pct']}%" for model in accuracy["models"])
+        print(f"[FORECAST] {crude}: {forecast['base_price']} on {forecast['base_date']}, "
+              f"{forecast['lower'][-1]} to {forecast['upper'][-1]} on {forecast['dates'][-1]}")
+        print(f"[FORECAST] {crude}: average error {errors}. "
+              f"Model published: {accuracy['published']} (luck {accuracy['luck']:.1%})")
 
-    df = fetch_all_data(force_refresh=True)
-    print(f"[BATCH] Unified dataset shape: {df.shape}")
+    # A new forecast matters more: without new inventories the site keeps the old ones.
+    try:
+        files["inventories.json"] = fetch_inventories()
+    except Exception as exc:
+        print(f"::warning::No new inventories: {exc}")
 
-    forecasts, failures = {}, {}
-    for symbol in SYMBOLS:
-        for horizon in HORIZONS:
-            key = f"{symbol}_{horizon}"
-            try:
-                forecasts[key] = build_forecast(df, symbol, horizon)
-                last = forecasts[key]["forecast"][-1]
-                print(f"[BATCH] {key}: {last} ({forecasts[key]['direction']})")
-            except Exception as exc:
-                failures[key] = str(exc)
-                print(f"[BATCH] {key} failed: {exc}")
-
-    if not forecasts:
-        print("[BATCH] Every forecast failed; not writing output.")
-        return 1
-
-    os.makedirs(args.out, exist_ok=True)
-    path = os.path.join(args.out, "forecasts.json")
-    with open(path, "w") as f:
-        json.dump(
-            {
-                "generated_at": datetime.now(timezone.utc).isoformat(),
-                "forecasts": forecasts,
-                "failures": failures,
-            },
-            f,
-            indent=2,
-        )
-    print(f"[BATCH] Wrote {path}")
-    return 0 if not failures else 2
+    for name, content in files.items():
+        (out / name).write_text(json.dumps(content, separators=(",", ":"), allow_nan=False))
+        print(f"[FORECAST] Wrote {out / name}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

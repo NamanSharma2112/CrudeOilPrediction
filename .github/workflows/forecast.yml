@@ -1,9 +1,10 @@
 name: forecast
 
-# Daily ML forecasts (WTI/Brent x 7/30 days) from the latest trained models.
+# Tests and trains the models on the latest prices and publishes the forecast,
+# together with the seasonal pattern and US inventories.
 on:
   schedule:
-    - cron: "20 22 * * 1-5" # after NYMEX/ICE settlement, Mon–Fri (UTC)
+    - cron: "20 22 * * 1-5" # after oil's trading day ends at 17:00 in New York, Mon–Fri (UTC)
   workflow_dispatch:
 
 permissions:
@@ -16,12 +17,8 @@ concurrency:
 jobs:
   forecast:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
-      EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
-      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-      MODEL_DIR: ${{ github.workspace }}/data-out/models
-      TF_CPP_MIN_LOG_LEVEL: "2"
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
@@ -34,11 +31,13 @@ jobs:
 
       - run: pip install -r backend/requirements.txt
 
-      - name: Fetch trained models from data branch
+      - name: Fetch earlier forecasts from data branch
         run: .github/scripts/data-branch.sh pull data-out
 
-      - name: Run forecasts
+      - name: Forecast
         run: python backend/predict_batch.py --out data-out
 
       - name: Publish to data branch
-        run: .github/scripts/data-branch.sh push data-out "Forecasts $(date -u +%FT%TZ)" forecasts.json
+        run: |
+          .github/scripts/data-branch.sh push data-out "Forecasts $(date -u +%FT%TZ)" \
+            forecasts.json seasonality.json inventories.json

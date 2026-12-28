@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import AppSidebar from "../components/AppSidebar"
@@ -9,23 +9,13 @@ import { QueryProvider } from "./libs/Query-Provider";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cookies } from "next/headers";
-import { currentUser } from "@/auth";
+import { authEnabled, currentUser } from "@/auth";
 
 const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 export const metadata: Metadata = {
   title: "CrudeIQ — Crude Oil Intelligence",
-  description: "Live crude oil prices, ML forecasts, global production and trade flows.",
+  description: "Live crude oil prices, a tested price forecast, global production and trade flows.",
 };
 
 export default async function RootLayout({
@@ -50,7 +40,7 @@ export default async function RootLayout({
        <SidebarProvider defaultOpen={defaultOpen}>
        <AppSidebar/>
        <main className="w-full">
-        <Navbar user={user ? { name: user.name, email: user.email, image: user.image } : null} />
+        <Navbar user={user ? { name: user.name, email: user.email, image: user.image } : null} signInEnabled={authEnabled} />
        <div className="px-4">{children}</div>
        </main>
        </SidebarProvider>

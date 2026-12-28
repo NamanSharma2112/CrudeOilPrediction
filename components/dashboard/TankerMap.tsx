@@ -7,6 +7,7 @@ import { Minus, Plus, RotateCcw } from "lucide-react"
 import { MAP_VIEWS, SEA_ROUTES, type LngLat, type SeaRoute } from "@/app/libs/sea-routes"
 import { GLOBAL_CHOKEPOINTS } from "@/app/libs/constants"
 import { useTankers, type Tanker } from "@/app/hooks/useMarket"
+import { moment } from "@/app/libs/format"
 import { Panel } from "./Panel"
 import { cn } from "@/lib/utils"
 
@@ -121,6 +122,7 @@ export default function TankerMap({
   const tRef = useRef<Transform | null>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const [showLive, setShowLive] = useState(true)
+  const ready = t !== null
   const live = useTankers()
 
   const projection = useMemo(() => makeProjection(), [])
@@ -205,12 +207,43 @@ export default function TankerMap({
     }
     svg.addEventListener("wheel", onWheel, { passive: false })
     return () => svg.removeEventListener("wheel", onWheel)
-  }, [zoomBy])
+  }, [zoomBy, ready])
 
-  // Drag to pan.
+  // Two fingers move and zoom the map. One finger scrolls the page past it.
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    let last: { x: number; y: number; distance: number } | null = null
+    const onTouch = (e: TouchEvent) => {
+      if (e.touches.length !== 2) {
+        last = null
+        return
+      }
+      e.preventDefault()
+      const [a, b] = e.touches
+      const rect = svg.getBoundingClientRect()
+      const now = {
+        x: (a.clientX + b.clientX) / 2 - rect.left,
+        y: (a.clientY + b.clientY) / 2 - rect.top,
+        distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+      }
+      const cur = tRef.current
+      if (last && cur) {
+        applyT({ ...cur, x: cur.x + now.x - last.x, y: cur.y + now.y - last.y })
+        zoomBy(now.distance / last.distance, now.x, now.y)
+        setHover(null)
+      }
+      last = now
+    }
+    const events = ["touchstart", "touchmove", "touchend", "touchcancel"] as const
+    events.forEach((name) => svg.addEventListener(name, onTouch, { passive: false }))
+    return () => events.forEach((name) => svg.removeEventListener(name, onTouch))
+  }, [applyT, zoomBy, ready])
+
+  // Drag to pan with a mouse or pen.
   const drag = useRef<{ x: number; y: number; t: Transform } | null>(null)
   const onPointerDown = (e: React.PointerEvent) => {
-    if (!tRef.current) return
+    if (!tRef.current || e.pointerType === "touch") return
     drag.current = { x: e.clientX, y: e.clientY, t: tRef.current }
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
   }
@@ -226,8 +259,6 @@ export default function TankerMap({
   const onPointerUp = () => {
     drag.current = null
   }
-
-  const ready = t !== null
 
   // Animate ships by writing transforms directly (no React re-render per frame).
   useEffect(() => {
@@ -273,7 +304,7 @@ export default function TankerMap({
   }, [])
 
   const liveStatus = live.data
-    ? `${live.data.vessels.length} tankers · AIS snapshot ${new Date(live.data.fetched_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
+    ? `${live.data.vessels.length} tankers · AIS snapshot ${moment(live.data.fetched_at)}`
     : live.isLoading
       ? "Loading live AIS positions…"
       : "Live AIS positions appear once an aisstream.io key is configured"
@@ -307,7 +338,7 @@ export default function TankerMap({
             ref={svgRef}
             width={width}
             height={height}
-            className="block cursor-grab touch-none select-none active:cursor-grabbing"
+            className="block cursor-grab touch-pan-y select-none active:cursor-grabbing"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -486,7 +517,8 @@ export default function TankerMap({
           <span className="size-2 rotate-45" style={{ background: CHOKE_COLOR }} />
           Chokepoints
         </span>
-        <span className="sm:ml-auto">Drag to pan · double-click or Ctrl + scroll to zoom</span>
+        <span className="pointer-coarse:hidden sm:ml-auto">Drag to pan · double-click or Ctrl + scroll to zoom</span>
+        <span className="hidden pointer-coarse:inline sm:ml-auto">Use two fingers to move and zoom the map</span>
       </div>
     </Panel>
   )

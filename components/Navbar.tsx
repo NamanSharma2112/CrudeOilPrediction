@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button"
 import { ModeToggle } from "./theme"
 import { SidebarTrigger } from "./ui/sidebar"
 import { navItemFor, REPO_URL } from "@/app/libs/nav"
+import { PriceAlerts } from "./PriceAlerts"
 import { UserMenu, type SessionUser } from "./UserMenu"
 
-const Navbar = ({ user }: { user: SessionUser | null }) => {
+const Navbar = ({ user, signInEnabled }: { user: SessionUser | null; signInEnabled: boolean }) => {
   const page = navItemFor(usePathname())
 
   return (
@@ -23,13 +24,14 @@ const Navbar = ({ user }: { user: SessionUser | null }) => {
         )}
       </div>
       <div className="flex items-center gap-2">
+        <PriceAlerts />
         <ModeToggle />
         <Button variant="outline" size="icon" asChild>
           <a href={REPO_URL} target="_blank" rel="noreferrer" aria-label="Source code on GitHub">
             <Github className="size-[1.2rem]" />
           </a>
         </Button>
-        <UserMenu user={user} />
+        {(user || signInEnabled) && <UserMenu user={user} />}
       </div>
     </nav>
   )

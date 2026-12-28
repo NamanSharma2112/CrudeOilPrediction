@@ -72,6 +72,10 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
+    /* Heatmap of price changes: falls, no change, rises */
+    --heat-down: #ec4647;
+    --heat-middle: #efefef;
+    --heat-up: #257de0;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -83,6 +87,8 @@
 }
 
 .dark {
+    --heat-down: #eb6263;
+    --heat-middle: #383838;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);

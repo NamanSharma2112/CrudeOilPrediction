@@ -1,4 +1,5 @@
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { getJson } from '@/app/libs/api';
 
 export interface Quote {
   key: string;
@@ -27,21 +28,19 @@ export interface HistoryRow {
 
 export type HistoryRange = '1M' | '3M' | '6M' | '1Y' | '5Y';
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.message || `Request failed: ${res.status}`);
-  return body as T;
-}
-
-/** Live quotes for crude benchmarks and related markets; polls every 60 s. */
-export function useQuotes() {
+/**
+ * Live quotes for crude benchmarks and related markets; polls every 60 s, in a
+ * hidden tab only with `inBackground`.
+ */
+export function useQuotes({ enabled = true, inBackground = false } = {}) {
   return useQuery({
     queryKey: ['market', 'quotes'],
     queryFn: () =>
       getJson<{ quotes: Quote[]; fetched_at: string; source?: 'snapshot' }>('/api/market/quotes'),
     refetchInterval: 60_000,
+    refetchIntervalInBackground: inBackground,
     staleTime: 30_000,
+    enabled,
   });
 }
 
@@ -50,29 +49,12 @@ export function useHistory(range: HistoryRange) {
   return useQuery({
     queryKey: ['market', 'history', range],
     queryFn: () =>
-      getJson<{ range: HistoryRange; rows: HistoryRow[]; fetched_at: string }>(
+      getJson<{ range: HistoryRange; rows: HistoryRow[]; fetched_at: string; source?: 'snapshot' }>(
         `/api/market/history?range=${range}`
       ),
     refetchInterval: 5 * 60_000,
     staleTime: 60_000,
     placeholderData: keepPreviousData,
-  });
-}
-
-export type ModelMetrics = Record<string, { MAE: number; RMSE: number; MAPE: number; R2: number; 'Dir Accuracy': number }>;
-
-export interface RetrainLog {
-  last_retrained_at: string;
-  experiments: Record<string, ModelMetrics | { error: string }>;
-  data_shape: [number, number];
-}
-
-/** Test-set metrics from the latest training run. */
-export function useModelLog() {
-  return useQuery({
-    queryKey: ['model', 'log'],
-    queryFn: () => getJson<RetrainLog>('/api/model'),
-    staleTime: 60 * 60_000,
   });
 }
 

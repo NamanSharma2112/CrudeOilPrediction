@@ -1,21 +1,19 @@
-"use client"
-
-import ForecastCard from "@/components/ForecastCard"
-import ModelMetrics from "@/components/dashboard/ModelMetrics"
-import { PriceHistoryChart } from "@/components/dashboard/MarketCharts"
+import ForecastAccuracy from "@/components/dashboard/ForecastAccuracy"
+import ForecastCard from "@/components/dashboard/ForecastCard"
 import { PageHeader } from "@/components/dashboard/PageHeader"
+import PastForecasts from "@/components/dashboard/PastForecasts"
 
 export default function ForecastingPage() {
   return (
     <main className="flex flex-col gap-4 pb-8">
       <PageHeader
         title="Price forecasting"
-        description="Stacked LSTM, XGBoost and LightGBM models, retrained weekly and run every weekday after settlement."
+        description="Tested again every weekday after oil closes. A model is shown only if it beats “the price stays the same”."
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <ForecastCard delay={0} />
-        <PriceHistoryChart delay={80} />
-        <ModelMetrics delay={160} />
+        <PastForecasts delay={80} />
+        <ForecastAccuracy delay={160} />
       </div>
     </main>
   )

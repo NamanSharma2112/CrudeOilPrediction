@@ -1,96 +1,31 @@
-"""
-Centralized configuration for the Crude Oil Prediction backend.
-Loads API keys from .env and defines constants mirrored from the notebook.
-"""
+"""Settings shared by the backend scripts."""
 
 import os
 from pathlib import Path
-from dotenv import load_dotenv
 
-# ---------------------------------------------------------------------------
-# Load .env from the backend directory
-# ---------------------------------------------------------------------------
-_BACKEND_DIR = Path(__file__).resolve().parent
-load_dotenv(_BACKEND_DIR / ".env")
+BACKEND_DIR = Path(__file__).resolve().parent
 
-# ---------------------------------------------------------------------------
-# API Keys
-# ---------------------------------------------------------------------------
-EIA_API_KEY: str = os.getenv("EIA_API_KEY", "YOUR_EIA_KEY")
-FRED_API_KEY: str = os.getenv("FRED_API_KEY", "YOUR_FRED_KEY")
-NEWS_API_KEY: str = os.getenv("NEWS_API_KEY", "YOUR_NEWS_KEY")
+# Where snapshot_ais.py leaves tanker positions for the local FastAPI server.
+CACHE_DIR = os.getenv("CACHE_DIR", str(BACKEND_DIR / "cache"))
 
-# ---------------------------------------------------------------------------
-# Directories
-# ---------------------------------------------------------------------------
-MODEL_DIR: str = os.getenv("MODEL_DIR", str(_BACKEND_DIR / "models"))
-CACHE_DIR: str = os.getenv("CACHE_DIR", str(_BACKEND_DIR / "cache"))
-os.makedirs(MODEL_DIR, exist_ok=True)
-os.makedirs(CACHE_DIR, exist_ok=True)
+# Yahoo Finance tickers the forecast is built from. The first two are the crudes
+# it forecasts; the others are inputs.
+CRUDES = {"wti": "CL=F", "brent": "BZ=F"}
+OTHER_MARKETS = {"gold": "GC=F", "dollar": "DX-Y.NYB", "stocks": "^GSPC"}
 
-# ---------------------------------------------------------------------------
-# Data window and cache
-# ---------------------------------------------------------------------------
-HISTORY_YEARS = 5
-CACHE_HOURS = 12  # downloads kept in CACHE_DIR are fetched again after this
+# All in trading days: 5 are a week, 250 a year.
+HISTORY_YEARS = 8
+HORIZON = 5  # how far ahead the forecast goes
+TRAIN_DAYS = 1250  # what a model learns from: the latest five years
+TEST_DAYS = 500  # what it is tested on: the latest two years
+REFIT_DAYS = 21  # during the test, train again every month
 
-# ---------------------------------------------------------------------------
-# EIA and FRED series: ID -> (column name, days until published)
-#
-# Each figure carries the date it describes, not the day it came out. The delay
-# is how long it can take to be published. Without it the model would train on
-# numbers nobody had yet.
-#
-# EIA and FRED spot oil prices are left out on purpose: they arrive up to nine
-# days late and repeat the futures prices from Yahoo.
-# ---------------------------------------------------------------------------
-EIA_SERIES = {
-    # US crude stocks: week ending Friday, out on Wednesday (Thursday after a holiday)
-    "PET.WCRSTUS1.W": ("eia_crude_inventory", 6),
-    # US oil rigs: dated the 1st of the month, out at the end of the next month
-    "PET.E_ERTRRO_XR0_NUS_C.M": ("eia_rig_count", 62),
-}
-FRED_SERIES = {
-    "DGS10": ("fred_dgs10", 5),  # daily, out the next working day (5 days over Christmas)
-    "DEXUSEU": ("fred_dexuseu", 7),  # daily, a week at a time every Monday
-    "CPIAUCSL": ("fred_cpi", 45),  # dated the 1st, out in the middle of the next month
-    "UNRATE": ("fred_unrate", 40),  # dated the 1st, out early in the next month
-}
+# A model is published only if a gain over "the price stays the same" as large as
+# the one in its test would come up by luck less often than this.
+MAX_LUCK = 0.05
 
-# ---------------------------------------------------------------------------
-# Yahoo Finance Tickers
-# ---------------------------------------------------------------------------
-YF_TICKERS = ["CL=F", "BZ=F", "DX-Y.NYB", "GC=F", "^GSPC"]
+# How often the price should end up inside the range shown around the forecast.
+RANGE_SHARE = 0.8
 
-# ---------------------------------------------------------------------------
-# News Sentiment
-# ---------------------------------------------------------------------------
-NEWS_QUERY = '"crude oil" OR "OPEC" OR "petroleum"'
-
-# ---------------------------------------------------------------------------
-# Model Hyperparameters
-# ---------------------------------------------------------------------------
-SEED = 42
-SEQUENCE_LENGTH = 30
-STACKING_SPLITS = 3
-LSTM_EPOCHS_MAIN = 80
-LSTM_EPOCHS_OOF = 35
-BATCH_SIZE = 32
-
-# ---------------------------------------------------------------------------
-# Experiment Definitions
-# ---------------------------------------------------------------------------
-EXPERIMENTS = [
-    ("WTI_close", 1),
-    ("WTI_close", 7),
-    ("Brent_close", 1),
-    ("Brent_close", 7),
-]
-
-
-def is_placeholder_key(key: str) -> bool:
-    """Check if an API key is still a placeholder."""
-    if key is None:
-        return True
-    key = str(key).strip()
-    return key == "" or key.startswith("YOUR_")
+# The site compares forecast and actual price for the last six months.
+PAST_DAYS = 126
