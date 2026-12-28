@@ -360,10 +360,10 @@ Production runs on two free services and no always-on Python server:
 - **GitHub Actions** runs the Python jobs on a schedule and publishes their output to the repo's `data` branch:
   - `retrain.yml`: Sunday 02:40 UTC. Retrains all models and publishes `models/` and `forecasts.json`.
   - `forecast.yml`: weekdays 22:20 UTC. Writes `forecasts.json` from the latest models.
-  - `market.yml`: hourly on weekdays. Writes `market.json` and `history-*.json` (no TensorFlow, ~1 min).
+  - `market.yml`: a few times a day on weekdays (GitHub often skips the hourly schedule). Writes `market.json` and `history-*.json`, the backup for live prices (no TensorFlow, ~1 min).
   - `ci.yml`: lint, typecheck, build and a backend compile check on every PR and push to `main`.
   - Every publish first saves the current forecast to `forecast-history.jsonl`, so past forecasts can be checked against real prices.
-- **Vercel (Hobby)** hosts the Next.js app. `/api/forecast`, `/api/market/*` and `/api/model` serve the files from the `data` branch instead of calling FastAPI. `vercel.json` stops Vercel from building the `data` branch itself.
+- **Vercel (Hobby)** hosts the Next.js app. `/api/market/quotes` and `/api/market/history` get prices from Yahoo Finance when someone opens the site, share the answer for a minute (history: five) and fall back to the last snapshot if Yahoo doesn't answer. `/api/forecast` and `/api/model` serve the files from the `data` branch instead of calling FastAPI. `vercel.json` stops Vercel from building the `data` branch itself.
 
 ### One-time setup
 
@@ -381,7 +381,7 @@ Production runs on two free services and no always-on Python server:
 
 ### Optional: live tanker positions (AIS)
 
-The Supply chain map animates tankers along the main sea lanes on its own. To also plot real tankers near the chokepoints, get a free key at [aisstream.io](https://aisstream.io) (sign in with GitHub) and add it as the GitHub Actions secret `AISSTREAM_API_KEY`. The hourly `market` job then writes `tankers.json` to the `data` branch.
+The Supply chain map animates tankers along the main sea lanes on its own. To also plot real tankers near the chokepoints, get a free key at [aisstream.io](https://aisstream.io) (sign in with GitHub) and add it as the GitHub Actions secret `AISSTREAM_API_KEY`. The `market` job then writes `tankers.json` to the `data` branch.
 
 ### Optional: sign-in
 
