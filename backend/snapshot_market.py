@@ -10,7 +10,7 @@ serves these files when it can't get live prices from Yahoo Finance:
 If any instrument can't be downloaded the job fails and publishes nothing, so
 the last complete snapshot stays in place.
 
-Only needs yfinance, pandas and fastapi (no TensorFlow).
+Only needs requirements-market.txt.
 Usage:  python snapshot_market.py --out ../data-out
 """
 

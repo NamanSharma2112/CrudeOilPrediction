@@ -1,21 +1,14 @@
+# What the forecast job and the local API need, on top of the price snapshot's.
 # Exact versions, so a new release can't change or break the scheduled jobs.
-# These are the versions of the retrain of 27 December 2026. Needs Python 3.12+.
+# Needs Python 3.12+.
 -r requirements-market.txt
 
 uvicorn[standard]==0.30.0
-python-dotenv==1.0.1
-apscheduler==3.10.4
 
 # Models
-tensorflow==2.22.1
-keras==3.16.0
 xgboost==3.5.0
 lightgbm==4.7.0
 scikit-learn==1.10.0
-joblib==1.6.0
 
-# Data sources
-fredapi==0.5.2
-newsapi-python==0.2.7
-vaderSentiment==3.3.2
-requests==2.34.2
+# Reads the inventories spreadsheet
+python-calamine==0.11.0

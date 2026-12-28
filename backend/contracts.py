@@ -10,6 +10,11 @@ The two never switch on the same day, and overnight both react to the same news.
 So on a switch day the other crude's overnight move is the real one, and the
 difference is the jump. Against EIA's contract prices for 27 WTI switches (2022
 to 2024), the jumps averaged 0.82% before this correction and 0.09% after it.
+
+The latest price needs more care. Yahoo's live price often moves to the next
+contract weeks before its history does: on 28 December 2026 it showed the March
+contract at $88 right after February closed at $91. So the latest days come from
+the contract the live price belongs to.
 """
 
 import numpy as np
@@ -67,3 +72,25 @@ def switch_factor(bars: pd.DataFrame, other: pd.DataFrame, switch_day) -> pd.Ser
         if day is not None:
             factor[factor.index < day] *= np.exp(jumps[day])
     return factor
+
+
+def contracts_ahead(crude: str, day: pd.Timestamp) -> list[str]:
+    """Yahoo's tickers of the contract that expires next and the one after it."""
+    month = day.to_period("M")
+    if crude == "wti":
+        first = month + (1 if day < wti_switch_day(month) else 2)
+    else:
+        first = month + (2 if day < brent_switch_day(month + 1) else 3)
+    root = {"wti": "CL", "brent": "BZ"}[crude]
+    return [f"{root}{'FGHJKMNQUVXZ'[m.month - 1]}{m.year % 100:02d}.NYM" for m in (first, first + 1)]
+
+
+def join_contract(history: pd.DataFrame, factor: pd.Series, contract: pd.DataFrame) -> pd.DataFrame:
+    """
+    Daily bars in terms of one contract: its own bars for the latest two weeks,
+    and before that the history with only its real moves.
+    """
+    link = history.index.intersection(contract.index)[-10]
+    real = history.mul(factor, axis=0).loc[:link]
+    scale = contract.at[link, "Close"] / real.at[link, "Close"]
+    return pd.concat([real * scale, contract[contract.index > link]])

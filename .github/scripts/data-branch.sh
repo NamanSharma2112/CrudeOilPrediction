@@ -6,10 +6,10 @@
 #
 #   data-branch.sh push <dir> <message> <path>...
 #       Replace only <path>... on the branch with the copies in <dir>, keeping
-#       every other file. The branch is rewritten as a single commit so model
-#       binaries never pile up in history. If another job updated the branch in
-#       the meantime, the push is refused (--force-with-lease) and retried on
-#       top of the new contents, so concurrent jobs never drop each other's files.
+#       every other file. The branch is rewritten as a single commit so old
+#       data never piles up in history. If another job updated the branch in the
+#       meantime, the push is refused (--force-with-lease) and retried on top of
+#       the new contents, so concurrent jobs never drop each other's files.
 #       Every push also saves the branch's current forecast to
 #       forecast-history.jsonl before it can be replaced.
 #
@@ -30,7 +30,7 @@ archive_forecast() {
   [ -f "$history" ] || cp "$root/backend/forecast-history.jsonl" "$history"
   [ -f "$current" ] || return 0
   run="$(jq -r .generated_at "$current")"
-  grep -qF "\"generated_at\":\"$run\"" "$history" || jq -c . "$current" >> "$history"
+  grep -qF "\"generated_at\":\"$run\"" "$history" || jq -c '{generated_at, forecasts}' "$current" >> "$history"
 }
 
 # Clone the branch into $1 (or init an empty repo) and print the commit it was at.
@@ -78,14 +78,15 @@ case "$cmd" in
           cp -a "$dir/$path" "$repo/$path"
         fi
       done
+      rm -rf "$repo/models" # trained models, published until December 2026
       cp "$root/vercel.json" "$repo/vercel.json"
       cat > "$repo/README.md" <<'EOF'
 # Generated data (do not edit)
 
-Written by the scheduled GitHub Actions workflows on `main`:
-`retrain.yml` (models/), `forecast.yml` (forecasts.json) and
-`market.yml` (market.json, history-*.json). Each run rewrites this branch
-as a single commit. The deployed dashboard reads these files.
+Written by the scheduled GitHub Actions workflows on `main`: `forecast.yml`
+(forecasts.json, seasonality.json, inventories.json) and `market.yml`
+(market.json, history-*.json, tankers.json). Each run rewrites this branch as a
+single commit. The deployed dashboard reads these files.
 
 `forecast-history.jsonl` keeps past forecasts, one run per line.
 `vercel.json` stops Vercel from building this branch.
