@@ -1,18 +1,23 @@
 /**
- * Where the API routes get their data.
+ * Where the API routes get their data:
  *
- * - Deployed (DATA_BASE_URL set, FASTAPI_URL unset): read the JSON files that the
- *   scheduled GitHub Actions jobs publish to the repo's `data` branch, e.g.
- *   DATA_BASE_URL=https://raw.githubusercontent.com/<owner>/<repo>/data
- * - Local development, or a hosted FastAPI (FASTAPI_URL set): proxy to FastAPI.
+ * - FASTAPI_URL set: proxy to that FastAPI server.
+ * - DATA_BASE_URL set: read the JSON files that the scheduled GitHub Actions
+ *   jobs publish, from that URL.
+ * - Neither set: production builds read this repo's `data` branch, so a deploy
+ *   needs no settings. `next dev` proxies to FastAPI on localhost:8000.
  *
  * Server-only: never import this from a client component.
  */
 
+const PUBLISHED_DATA_URL =
+  'https://raw.githubusercontent.com/NamanSharma2112/CrudeOilPrediction/data';
+
 export const FASTAPI_URL = process.env.FASTAPI_URL || 'http://localhost:8000';
 
 export function isStaticDataMode(): boolean {
-  return Boolean(process.env.DATA_BASE_URL) && !process.env.FASTAPI_URL;
+  if (process.env.FASTAPI_URL) return false;
+  return Boolean(process.env.DATA_BASE_URL) || process.env.NODE_ENV === 'production';
 }
 
 export class DataFileError extends Error {
@@ -26,7 +31,7 @@ export class DataFileError extends Error {
  * `revalidateSeconds`, so all visitors share one upstream request.
  */
 export async function readDataFile<T>(name: string, revalidateSeconds: number): Promise<T> {
-  const base = process.env.DATA_BASE_URL!.replace(/\/+$/, '');
+  const base = (process.env.DATA_BASE_URL || PUBLISHED_DATA_URL).replace(/\/+$/, '');
   const headers: Record<string, string> = {};
   // Needed only when the repository is private: a fine-grained token with
   // read-only "Contents" access to this repository.
