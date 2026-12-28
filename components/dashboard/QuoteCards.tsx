@@ -63,7 +63,9 @@ export default function QuoteCards() {
             {data?.source !== "snapshot" && (
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
             )}
-            <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+            <span
+              className={`relative inline-flex size-2 rounded-full ${data?.source === "snapshot" ? "bg-amber-500" : "bg-emerald-500"}`}
+            />
           </span>
           {data?.source === "snapshot" ? "Market snapshot" : "Live markets"}
         </span>
@@ -71,7 +73,10 @@ export default function QuoteCards() {
           <span>Last print {lastPrint.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
         )}
         {data?.source === "snapshot" ? (
-          <span>Snapshot {new Date(data.fetched_at).toLocaleTimeString([], { timeStyle: "short" })} · updated hourly</span>
+          <span>
+            Saved {new Date(data.fetched_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · live prices
+            unavailable
+          </span>
         ) : (
           dataUpdatedAt > 0 && (
             <span>

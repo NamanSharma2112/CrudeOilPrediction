@@ -88,7 +88,7 @@ export interface Tanker {
   time: string;
 }
 
-/** Latest AIS snapshot of tankers near the main oil chokepoints (hourly). */
+/** Latest AIS snapshot of tankers near the main oil chokepoints. */
 export function useTankers() {
   return useQuery({
     queryKey: ['market', 'tankers'],
