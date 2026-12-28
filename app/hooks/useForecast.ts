@@ -1,30 +1,82 @@
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { api, ForecastParams, ForecastResponse } from '../libs/api';
+import { useQuery } from '@tanstack/react-query';
+import { getJson } from '@/app/libs/api';
 
-/**
- * Custom hook to fetch ML price forecasts.
- * Handles the baseline prediction AND the interactive scenario simulator overrides.
- */
-export function useForecast(params: ForecastParams) {
-  return useQuery<ForecastResponse, Error>({
-    // 1. The Query Key: React Query deeply watches this array.
-    // If the user drags a slider and updates `params.overrides`, React Query 
-    // instantly knows it needs to fetch a new prediction from the FastAPI service.
-    queryKey: ['forecast', params.symbol, params.horizon, params.overrides],
+/** What the daily job publishes; see build_files in backend/forecasting.py. */
 
-    // 2. The Query Function: Calls our centralized API wrapper
-    queryFn: () => api.getForecast(params),
+export type Crude = 'wti' | 'brent';
 
-    // 3. UX Magic for the Scenario Simulator
-    // Instead of dropping the chart and showing a loading spinner when sliders change,
-    // this keeps the *old* forecast line visible on the chart until the *new* one arrives.
-    placeholderData: keepPreviousData,
+export interface Forecast {
+  recent: { date: string; price: number }[];
+  base_date: string;
+  base_price: number;
+  /** The next five trading days. The lists below have one value for each. */
+  dates: string[];
+  forecast: number[];
+  lower: number[];
+  upper: number[];
+}
 
-    // 4. Cache Rules
-    // The underlying LSTM model only retrains weekly. 
-    // Unless the user changes the slider inputs, the response will be identical.
-    // Therefore, we can safely cache this data for a long time to save ML compute costs.
-    staleTime: 1000 * 60 * 60, // Cache for 1 hour
-    refetchOnWindowFocus: false, // Don't burn FastAPI resources just because they switched tabs
+export interface Accuracy {
+  from: string;
+  to: string;
+  forecasts: number;
+  models: { name: string; error_pct: number; direction_pct: number | null }[];
+  /** How likely the model's gain over "no change" is to be a coincidence. */
+  luck: number;
+  /** Whether the model passed the test. If not, the forecast is the latest price. */
+  published: boolean;
+  range_share: number;
+  range_hit_rate: number;
+}
+
+export interface PastForecast {
+  date: string;
+  actual: number;
+  forecast: number;
+  lower: number;
+  upper: number;
+  /** False: not a forecast from that time, but the one this method would have made. */
+  published: boolean;
+}
+
+export interface MonthlyMove {
+  year: number;
+  month: number;
+  move_pct: number;
+}
+
+export interface InventoryWeek {
+  date: string;
+  stocks: number;
+  low: number;
+  average: number;
+  high: number;
+}
+
+const QUARTER_HOUR = 15 * 60_000;
+
+function useDaily<T>(name: string) {
+  return useQuery({
+    queryKey: ['daily', name],
+    queryFn: () => getJson<T & { generated_at: string }>(`/api/data/${name}`),
+    staleTime: QUARTER_HOUR,
+    refetchInterval: QUARTER_HOUR,
+    retry: 1,
   });
+}
+
+export function useForecasts() {
+  return useDaily<{
+    forecasts: Record<Crude, Forecast>;
+    accuracy: Record<Crude, Accuracy>;
+    past: Record<Crude, PastForecast[]>;
+  }>('forecasts');
+}
+
+export function useSeasonality() {
+  return useDaily<{ until: string; monthly_moves: Record<Crude, MonthlyMove[]> }>('seasonality');
+}
+
+export function useInventories() {
+  return useDaily<{ weeks: InventoryWeek[] }>('inventories');
 }

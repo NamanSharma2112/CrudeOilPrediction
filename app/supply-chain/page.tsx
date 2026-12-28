@@ -1,5 +1,3 @@
-"use client"
-
 import { ChokepointGlobe, TankerMap } from "@/components/dashboard/Maps"
 import { SpreadChart } from "@/components/dashboard/MarketCharts"
 import { PageHeader } from "@/components/dashboard/PageHeader"

@@ -3,6 +3,7 @@
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts"
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { useQuotes, type Quote } from "@/app/hooks/useMarket"
+import { moment } from "@/app/libs/format"
 import { DOWN, PanelMessage, UP } from "./Panel"
 
 const ORDER = ["wti", "brent", "natgas", "gasoline", "heating_oil", "dxy", "gold", "spx"]
@@ -70,11 +71,11 @@ export default function QuoteCards() {
           {data?.source === "snapshot" ? "Market snapshot" : "Live markets"}
         </span>
         {lastPrint && (
-          <span>Last print {lastPrint.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
+          <span>Last print {moment(lastPrint)}</span>
         )}
         {data?.source === "snapshot" ? (
           <span>
-            Saved {new Date(data.fetched_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · live prices
+            Saved {moment(data.fetched_at)} · live prices
             unavailable
           </span>
         ) : (
