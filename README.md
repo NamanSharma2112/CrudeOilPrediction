@@ -220,7 +220,7 @@ pip install -r backend/requirements.txt
 
 ### 2. API keys (optional)
 
-Live prices come from Yahoo Finance and need no key. EIA, FRED and NewsAPI add extra model features; without keys those sources are skipped and the model trains on Yahoo data only. To use them, create `backend/.env`:
+Live prices come from Yahoo Finance and need no key. EIA (crude stocks, rig counts), FRED (interest rate, dollar, inflation, unemployment) and NewsAPI add extra model features; without keys those sources are skipped and the model trains on Yahoo data only. After adding a key, retrain the models so they use it. To use them, create `backend/.env`:
 
 ```env
 EIA_API_KEY=""

@@ -102,7 +102,8 @@ def add_technical_and_calendar_features(df: pd.DataFrame) -> pd.DataFrame:
 def build_modeling_frame(
     base_df: pd.DataFrame, target_col: str, horizon: int
 ) -> pd.DataFrame:
-    df = base_df.copy()
+    switch_factors = base_df.filter(regex="_switch_factor$")
+    df = base_df.drop(columns=switch_factors.columns)
 
     # Sources without an API key (EIA / FRED / NewsAPI) come back as all-NaN
     # object columns. Coerce everything to numeric and drop fully-empty
@@ -121,8 +122,10 @@ def build_modeling_frame(
     # GBM-specific features
     df = add_technical_and_calendar_features(df)
 
-    # Forecast target
-    df["target"] = df[target_col].shift(-horizon)
+    # Forecast target: the price `horizon` days ahead, without the jump that comes
+    # from the quote switching to the next futures contract (see contracts.py).
+    factor = switch_factors[target_col.replace("_close", "_switch_factor")]
+    df["target"] = (df[target_col] * factor).shift(-horizon) / factor
 
     df = df.ffill()
     df = df.dropna()

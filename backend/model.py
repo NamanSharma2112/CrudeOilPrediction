@@ -443,8 +443,14 @@ def forecast_latest(base_df: pd.DataFrame, target_col: str, horizon: int) -> dic
     art = load_task_artifacts(task_name)
 
     model_df = build_modeling_frame(base_df, target_col=target_col, horizon=horizon)
+    # Use exactly the columns the model was trained on. The data can hold more,
+    # for example after an EIA or FRED key is added and before the next retrain.
+    trained_on = art["metadata"]["gbm_feature_cols"]
+    missing = [c for c in trained_on if c not in model_df.columns]
+    if missing:
+        raise ValueError(f"Data the {task_name} model needs is missing: {', '.join(missing)}")
     views = make_supervised_views(
-        model_df, target_col=target_col, sequence_length=SEQUENCE_LENGTH
+        model_df[trained_on + ["target"]], target_col=target_col, sequence_length=SEQUENCE_LENGTH
     )
 
     X_seq_last = views["X_seq"][-1:]
