@@ -362,7 +362,8 @@ Production runs on two free services and no always-on Python server:
   - `forecast.yml`: weekdays 22:20 UTC. Writes `forecasts.json` from the latest models.
   - `market.yml`: hourly on weekdays. Writes `market.json` and `history-*.json` (no TensorFlow, ~1 min).
   - `ci.yml`: lint, typecheck, build and a backend compile check on every PR and push to `main`.
-- **Vercel (Hobby)** hosts the Next.js app. `/api/forecast`, `/api/market/*` and `/api/model` serve the files from the `data` branch instead of calling FastAPI.
+  - Every publish first saves the current forecast to `forecast-history.jsonl`, so past forecasts can be checked against real prices.
+- **Vercel (Hobby)** hosts the Next.js app. `/api/forecast`, `/api/market/*` and `/api/model` serve the files from the `data` branch instead of calling FastAPI. `vercel.json` stops Vercel from building the `data` branch itself.
 
 ### One-time setup
 
