@@ -17,6 +17,8 @@ const INSTRUMENTS = [
   { key: 'dxy', ticker: 'DX-Y.NYB', name: 'US Dollar Index', unit: 'index' },
   { key: 'gold', ticker: 'GC=F', name: 'Gold', unit: '$/oz' },
   { key: 'spx', ticker: '^GSPC', name: 'S&P 500', unit: 'index' },
+  // The swing over a year that options on US oil are priced for.
+  { key: 'ovx', ticker: '^OVX', name: 'Oil Volatility Index', unit: '%' },
 ] as const;
 
 const YAHOO_RANGE: Record<HistoryRange, string> = {

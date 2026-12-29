@@ -1,7 +1,7 @@
 name: forecast
 
 # Tests and trains the models on the latest prices and publishes the forecast,
-# together with the seasonal pattern and US inventories.
+# together with the seasonal pattern, US inventories and tanker traffic.
 on:
   schedule:
     - cron: "20 22 * * 1-5" # after oil's trading day ends at 17:00 in New York, Mon–Fri (UTC)
@@ -40,4 +40,4 @@ jobs:
       - name: Publish to data branch
         run: |
           .github/scripts/data-branch.sh push data-out "Forecasts $(date -u +%FT%TZ)" \
-            forecasts.json seasonality.json inventories.json
+            forecasts.json seasonality.json inventories.json straits.json
