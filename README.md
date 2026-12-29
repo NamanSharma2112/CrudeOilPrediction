@@ -1,18 +1,21 @@
 # CrudeIQ: crude oil dashboard
 
-Live oil prices, a tested five-day forecast for WTI and Brent, US inventories, seasonal patterns, world production and tanker routes. It runs entirely on free services and needs no API keys.
+Live oil prices, a tested five-day forecast for WTI and Brent, the wars that affect oil and what people expect to happen next, tanker traffic, US inventories and world production. It runs entirely on free services and needs no API keys.
 
 **Live site:** [crude-oil-prediction.vercel.app](https://crude-oil-prediction.vercel.app)
 
-| Light | Dark |
+| | |
 |---|---|
+| ![Landing page](./docs/screenshots/landing.png) | ![Wars & news page, dark theme](./docs/screenshots/wars.png) |
 | ![Overview page, light theme](./docs/screenshots/dashboard-light.png) | ![Overview page, dark theme](./docs/screenshots/dashboard-dark.png) |
 | ![Forecasting page](./docs/screenshots/forecasting.png) | ![Markets page](./docs/screenshots/markets.png) |
 
 ## Pages
 
-- **Overview**: live prices, price history, the forecast, tanker routes and world production.
+- **Landing page** (`/`): what the site does, with today's numbers in each box.
+- **Overview** (`/dashboard`): live prices, price history, the forecast, tanker routes and world production.
 - **Forecasting**: the next five trading days with a likely range, forecast against actual price for the last six months, and how the models did in their test.
+- **Wars & news**: for each war that matters for oil, last week's news and how likely people think the next steps are, such as a ceasefire; tankers through seven straits since 2023; other wars; and all news about oil.
 - **Markets**: WTI and Brent from one month to five years, the gap between them, other markets, US crude inventories against their five-year range, and price moves by calendar month.
 - **Production**: oil production by country.
 - **Supply chain**: tanker routes and the straits they pass through.
@@ -40,13 +43,24 @@ So no model is published at the moment. The Forecasting page always shows the la
 
 Futures contracts expire every month, and the next one trades at a different price. The models learn from moves within one contract, so a switch between contracts doesn't look like a price move. The code is in [`backend/model.py`](./backend/model.py), [`backend/forecasting.py`](./backend/forecasting.py) and [`backend/contracts.py`](./backend/contracts.py).
 
+## Wars and news
+
+This part is information, not a model. Nothing in it feeds the forecast.
+
+- **News** are sentences from Wikipedia's [Current events](https://en.wikipedia.org/wiki/Portal:Current_events) pages, which volunteers write from press reports. [`backend/conflict_news.py`](./backend/conflict_news.py) sorts them by war with a list of keywords.
+- **What may happen next** are the chances from Polymarket, a prediction market: they follow from what people bet, so they show expectations. The questions are listed in [`backend/odds.py`](./backend/odds.py). A question that has ended disappears by itself; new ones have to be added there.
+- **Tankers** are counted by IMF PortWatch from the ships' position signals. Ships that switch theirs off are missing.
+- **The expected swing** of the price comes from the oil volatility index (OVX), which follows from the prices of oil options.
+
 ## How it works
 
 ```
-Yahoo Finance ──────────────── live prices ───────────────┐
-      │                                                   ▼
-      └─► GitHub Actions (Python) ─► `data` branch ─► Next.js on Vercel
-EIA ────►  forecast.yml, market.yml     JSON files
+Yahoo Finance ──────────────── live prices ───────────────────────┐
+      │                                                           ▼
+      └─► GitHub Actions (Python) ──────► `data` branch ─► Next.js on Vercel
+EIA, IMF,   forecast.yml, market.yml,        JSON files
+Wikipedia,  news.yml
+Polymarket
 ```
 
 - **Site**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Recharts, d3-geo and [meridian-ui](https://github.com/NamanSharma2112/Maps) maps.
@@ -55,8 +69,9 @@ EIA ────►  forecast.yml, market.yml     JSON files
 
 | Workflow | When | What it does |
 |---|---|---|
-| `forecast.yml` | Weekdays, 22:20 UTC | Tests the models and writes `forecasts.json`, `seasonality.json` and `inventories.json` |
+| `forecast.yml` | Weekdays, 22:20 UTC | Tests the models and writes `forecasts.json`, `seasonality.json`, `inventories.json` and `straits.json` |
 | `market.yml` | A few times a day on weekdays (scheduled hourly; GitHub skips many runs) | Writes `market.json` and `history-*.json`, the backup of the prices, and `tankers.json` if a key is set |
+| `news.yml` | A few times a day (scheduled hourly) | Writes `news.json` and `odds.json` |
 | `ci.yml` | Pull requests and pushes to `main` | Lint, types, tests and build |
 
 Before a forecast is replaced it is added to `forecast-history.jsonl` on the `data` branch. The Forecasting page compares those forecasts with the real prices.
@@ -65,6 +80,9 @@ Before a forecast is replaced it is added to `forecast-history.jsonl` on the `da
 |---|---|
 | Prices | [Yahoo Finance](https://finance.yahoo.com), delayed |
 | US crude inventories | [US Energy Information Administration](https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=WCESTUS1&f=W), weekly |
+| Tankers through the straits | [IMF PortWatch](https://portwatch.imf.org), weekly |
+| News | [Wikipedia: Current events](https://en.wikipedia.org/wiki/Portal:Current_events), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Chances | Polymarket |
 | Production by country, chokepoint volumes | Fixed approximate figures for 2023 in `app/libs` |
 | Tanker positions (optional) | [aisstream.io](https://aisstream.io) |
 
@@ -112,12 +130,12 @@ pip install pytest
 cd backend && python -m pytest     # backend/tests/
 ```
 
-To write the published files yourself, run `python predict_batch.py --out ../data-out` in `backend`.
+To write the published files yourself, run `python predict_batch.py --out ../data-out` in `backend`, and `python snapshot_news.py --out ../data-out` for the news.
 
 ## Deploy your own copy
 
 1. Fork the repository. Under **Settings → Actions → General → Workflow permissions**, choose *Read and write permissions*.
-2. In the **Actions** tab, enable workflows, then run **market** and **forecast** once with *Run workflow*. This creates the `data` branch.
+2. In the **Actions** tab, enable workflows, then run **market**, **forecast** and **news** once with *Run workflow*. This creates the `data` branch.
 3. Import the repository in Vercel with the default settings and set `DATA_BASE_URL` to `https://raw.githubusercontent.com/<owner>/<repo>/data`.
 
 This repository's own deployment needs no settings. Everything below is optional and listed in [`.env.example`](./.env.example):
@@ -135,8 +153,11 @@ The Sign in button appears once `AUTH_SECRET` and one provider are set. No page 
 ## Project structure
 
 ```
-app/                    pages, API routes (app/api), hooks and helpers (app/libs)
+app/                    landing page, API routes (app/api), hooks and helpers (app/libs)
+app/(dashboard)/        all other pages, with the sidebar
 components/dashboard/   charts, maps and panels
+components/conflicts/   the Wars & news page
+components/landing/     the boxes on the landing page
 backend/                forecast, data jobs and the local API
 backend/tests/, tests/  tests for the Python code and for the site
 .github/                workflows and the script that publishes the data
