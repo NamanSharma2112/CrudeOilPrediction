@@ -2,14 +2,18 @@
  * GET /api/data/forecasts    forecast, accuracy and past forecasts
  * GET /api/data/seasonality  price moves per calendar month
  * GET /api/data/inventories  US crude inventories against their five-year range
+ * GET /api/data/straits      tankers passing the straits that oil travels through
+ * GET /api/data/news         last week's events in the wars that matter for oil
+ * GET /api/data/odds         how likely people think the next steps in those wars are
  *
- * Deployed: the files written by .github/workflows/forecast.yml every weekday.
+ * Deployed: the files written by .github/workflows/forecast.yml every weekday,
+ * and by news.yml several times a day.
  * Locally: proxies to FastAPI, which computes the same.
  */
 
 import { DataFileError, isStaticDataMode, NOT_YET, proxyToBackend, readDataFile, respondWith } from '@/app/libs/data-source';
 
-const FILES = ['forecasts', 'seasonality', 'inventories'];
+const FILES = ['forecasts', 'seasonality', 'inventories', 'straits', 'news', 'odds'];
 
 export async function GET(_request: Request, { params }: { params: Promise<{ name: string }> }) {
   const { name } = await params;

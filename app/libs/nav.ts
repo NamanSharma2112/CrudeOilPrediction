@@ -1,4 +1,4 @@
-import { BrainCircuit, Factory, Info, LayoutDashboard, LineChart, Ship, type LucideIcon } from "lucide-react"
+import { BrainCircuit, Factory, Info, LayoutDashboard, LineChart, Newspaper, Ship, type LucideIcon } from "lucide-react"
 
 export interface NavItem {
   title: string
@@ -9,8 +9,9 @@ export interface NavItem {
 
 /** Dashboard pages, in sidebar order. Used by the sidebar, navbar and command menu. */
 export const DASHBOARD_NAV: NavItem[] = [
-  { title: "Overview", url: "/", icon: LayoutDashboard, description: "Everything at a glance" },
+  { title: "Overview", url: "/dashboard", icon: LayoutDashboard, description: "Everything at a glance" },
   { title: "Forecasting", url: "/forecasting", icon: BrainCircuit, description: "WTI and Brent a week ahead, and how it turned out" },
+  { title: "Wars & news", url: "/conflicts", icon: Newspaper, description: "The wars that affect oil, and what may happen next" },
   { title: "Markets", url: "/markets", icon: LineChart, description: "Prices, inventories and seasonal pattern" },
   { title: "Production", url: "/production", icon: Factory, description: "Who produces the world's oil" },
   { title: "Supply chain", url: "/supply-chain", icon: Ship, description: "Trade routes and chokepoints" },

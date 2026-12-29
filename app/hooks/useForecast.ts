@@ -55,9 +55,10 @@ export interface InventoryWeek {
 
 const QUARTER_HOUR = 15 * 60_000;
 
-function useDaily<T>(name: string) {
+/** One of the files the scheduled jobs publish. */
+export function usePublished<T>(name: string) {
   return useQuery({
-    queryKey: ['daily', name],
+    queryKey: ['published', name],
     queryFn: () => getJson<T & { generated_at: string }>(`/api/data/${name}`),
     staleTime: QUARTER_HOUR,
     refetchInterval: QUARTER_HOUR,
@@ -66,7 +67,7 @@ function useDaily<T>(name: string) {
 }
 
 export function useForecasts() {
-  return useDaily<{
+  return usePublished<{
     forecasts: Record<Crude, Forecast>;
     accuracy: Record<Crude, Accuracy>;
     past: Record<Crude, PastForecast[]>;
@@ -74,9 +75,9 @@ export function useForecasts() {
 }
 
 export function useSeasonality() {
-  return useDaily<{ until: string; monthly_moves: Record<Crude, MonthlyMove[]> }>('seasonality');
+  return usePublished<{ until: string; monthly_moves: Record<Crude, MonthlyMove[]> }>('seasonality');
 }
 
 export function useInventories() {
-  return useDaily<{ weeks: InventoryWeek[] }>('inventories');
+  return usePublished<{ weeks: InventoryWeek[] }>('inventories');
 }

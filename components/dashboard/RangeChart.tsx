@@ -2,7 +2,14 @@
 
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart"
-import { day, weekday } from "@/app/libs/format"
+import { day, fullDay, weekday } from "@/app/libs/format"
+
+interface Labels {
+  line: string
+  middle: string
+  /** Leave out for a chart without a range. */
+  range?: string
+}
 
 export interface RangePoint {
   date: string
@@ -18,32 +25,44 @@ export function RangeChart({
   color,
   format,
   marker,
+  fromZero,
+  years,
 }: {
   points: RangePoint[]
-  labels: { line: string; middle: string; range: string }
+  labels: Labels
   color: string
   format: (value: number) => string
   /** A vertical line at one date. */
   marker?: { date: string; label: string }
+  /** Start the scale at zero, for amounts. */
+  fromZero?: boolean
+  /** The chart covers several years, so dates need theirs. */
+  years?: boolean
 }) {
   return (
     <div className="flex flex-col gap-2">
       <ChartContainer config={{}} className="aspect-auto h-[240px] w-full">
         <ComposedChart data={points} margin={{ top: 16, left: 0, right: 8 }}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} tickFormatter={(v) => day(v)} />
+          <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} tickFormatter={(v) => day(v, years ? { month: "short", year: "numeric" } : undefined)} />
           <YAxis
             tickLine={false}
             axisLine={false}
             width={44}
-            domain={["auto", "auto"]}
+            domain={[fromZero ? 0 : "auto", "auto"]}
             tickFormatter={(v: number) => format(v).replace(/\.0+$/, "")}
           />
           <ChartTooltip
             isAnimationActive={false}
             content={({ active, payload }) =>
               active && payload?.length ? (
-                <PointDetails point={payload[0].payload as RangePoint} labels={labels} color={color} format={format} />
+                <PointDetails
+                  point={payload[0].payload as RangePoint}
+                  labels={labels}
+                  color={color}
+                  format={format}
+                  formatDate={years ? fullDay : weekday}
+                />
               ) : null
             }
           />
@@ -67,9 +86,11 @@ export function RangeChart({
         <li className="flex items-center gap-1.5">
           <LineKey color="var(--muted-foreground)" dashed /> {labels.middle}
         </li>
-        <li className="flex items-center gap-1.5">
-          <span className="h-2.5 w-3.5 rounded-[2px] bg-muted-foreground/30" /> {labels.range}
-        </li>
+        {labels.range && (
+          <li className="flex items-center gap-1.5">
+            <span className="h-2.5 w-3.5 rounded-[2px] bg-muted-foreground/30" /> {labels.range}
+          </li>
+        )}
       </ul>
     </div>
   )
@@ -84,11 +105,13 @@ function PointDetails({
   labels,
   color,
   format,
+  formatDate,
 }: {
   point: RangePoint
-  labels: { line: string; middle: string; range: string }
+  labels: Labels
   color: string
   format: (value: number) => string
+  formatDate: (date: string) => string
 }) {
   const rows = [
     point.line !== undefined && { label: labels.line, value: format(point.line), key: <LineKey color={color} /> },
@@ -97,16 +120,16 @@ function PointDetails({
       value: format(point.middle),
       key: <LineKey color="var(--muted-foreground)" dashed />,
     },
-    point.range && {
+    point.range && labels.range && {
       label: labels.range,
       value: `${format(point.range[0])} – ${format(point.range[1])}`,
       key: <span className="h-2.5 w-3.5 rounded-[2px] bg-muted-foreground/30" />,
     },
-  ].filter((row) => row !== false && row !== undefined)
+  ].filter((row) => typeof row === "object")
 
   return (
     <div className="grid gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-xl">
-      <div className="font-medium">{weekday(point.date)}</div>
+      <div className="font-medium">{formatDate(point.date)}</div>
       {rows.map(({ label, value, key }) => (
         <div key={label} className="flex items-center gap-2">
           {key}

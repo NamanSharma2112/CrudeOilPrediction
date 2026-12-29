@@ -14,6 +14,11 @@ export const ChokepointGlobe = dynamic(() => import("./OilMaps").then((m) => m.C
   loading: () => <MapSkeleton shape="globe" />,
 })
 
+export const StraitsGlobe = dynamic(() => import("./OilMaps").then((m) => m.StraitsGlobe), {
+  ssr: false,
+  loading: () => <MapSkeleton shape="globe" className="mx-auto w-full max-w-[340px]" />,
+})
+
 export const TankerMap = dynamic(() => import("./TankerMap"), {
   ssr: false,
   loading: () => <MapSkeleton className="lg:col-span-full" />,
