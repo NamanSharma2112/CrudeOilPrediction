@@ -24,6 +24,7 @@ export interface HistoryRow {
   dxy?: number | null;
   gold?: number | null;
   spx?: number | null;
+  ovx?: number | null;
 }
 
 export type HistoryRange = '1M' | '3M' | '6M' | '1Y' | '5Y';

@@ -30,7 +30,7 @@ export class DataFileError extends Error {
   }
 }
 
-export const NOT_YET = 'This appears here after the next daily update.';
+export const NOT_YET = 'This appears here after the next update.';
 
 const cache = new Map<string, { value: Promise<unknown>; expires: number }>();
 

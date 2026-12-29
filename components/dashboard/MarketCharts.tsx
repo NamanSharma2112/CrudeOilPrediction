@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/chart"
 import { useHistory, type HistoryRange, type HistoryRow } from "@/app/hooks/useMarket"
 import { day } from "@/app/libs/format"
+import { cn } from "@/lib/utils"
 import type { Column, Row } from "@/app/libs/csv"
 import { Panel, PanelMessage, Segmented, SERIES_COLORS } from "./Panel"
 
@@ -57,6 +58,31 @@ const priceConfig = {
   brent: { label: "Brent", color: SERIES_COLORS.brent },
 } satisfies ChartConfig
 
+/** WTI and Brent as a chart alone, without a panel around it. */
+export function PriceAreas({ range, rows, className }: { range: HistoryRange; rows: HistoryRow[]; className: string }) {
+  return (
+    <ChartContainer config={priceConfig} className={cn("aspect-auto w-full", className)}>
+      <AreaChart data={rows} margin={{ left: 0, right: 8 }}>
+        <defs>
+          {(["wti", "brent"] as const).map((k) => (
+            <linearGradient key={k} id={`fill-${k}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={`var(--color-${k})`} stopOpacity={0.3} />
+              <stop offset="95%" stopColor={`var(--color-${k})`} stopOpacity={0} />
+            </linearGradient>
+          ))}
+        </defs>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} ticks={monthTicks(range, rows)} tickFormatter={tickDate(range)} />
+        <YAxis tickLine={false} axisLine={false} width={40} domain={["auto", "auto"]} tickFormatter={(v) => `$${v}`} />
+        <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
+        <Area dataKey="brent" type="monotone" stroke="var(--color-brent)" fill="url(#fill-brent)" strokeWidth={2} />
+        <Area dataKey="wti" type="monotone" stroke="var(--color-wti)" fill="url(#fill-wti)" strokeWidth={2} />
+        <ChartLegend content={<ChartLegendContent />} />
+      </AreaChart>
+    </ChartContainer>
+  )
+}
+
 export function PriceHistoryChart({ delay }: { delay?: number }) {
   const { range, panel, data, isLoading, error } = useRangeHistory("1Y")
   const rows = data?.rows ?? []
@@ -100,25 +126,7 @@ export function PriceHistoryChart({ delay }: { delay?: number }) {
       )}
       <Status isLoading={isLoading} error={error} />
       {rows.length > 0 && (
-        <ChartContainer config={priceConfig} className="aspect-auto h-[280px] w-full">
-          <AreaChart data={rows} margin={{ left: 0, right: 8 }}>
-            <defs>
-              {(["wti", "brent"] as const).map((k) => (
-                <linearGradient key={k} id={`fill-${k}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={`var(--color-${k})`} stopOpacity={0.3} />
-                  <stop offset="95%" stopColor={`var(--color-${k})`} stopOpacity={0} />
-                </linearGradient>
-              ))}
-            </defs>
-            <CartesianGrid vertical={false} />
-            <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={40} ticks={monthTicks(range, rows)} tickFormatter={tickDate(range)} />
-            <YAxis tickLine={false} axisLine={false} width={40} domain={["auto", "auto"]} tickFormatter={(v) => `$${v}`} />
-            <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
-            <Area dataKey="brent" type="monotone" stroke="var(--color-brent)" fill="url(#fill-brent)" strokeWidth={2} />
-            <Area dataKey="wti" type="monotone" stroke="var(--color-wti)" fill="url(#fill-wti)" strokeWidth={2} />
-            <ChartLegend content={<ChartLegendContent />} />
-          </AreaChart>
-        </ChartContainer>
+        <PriceAreas range={range} rows={rows} className="h-[280px]" />
       )}
     </Panel>
   )

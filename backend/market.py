@@ -35,6 +35,8 @@ INSTRUMENTS = {
     "dxy": ("DX-Y.NYB", "US Dollar Index", "index"),
     "gold": ("GC=F", "Gold", "$/oz"),
     "spx": ("^GSPC", "S&P 500", "index"),
+    # The swing over a year that options on US oil are priced for.
+    "ovx": ("^OVX", "Oil Volatility Index", "%"),
 }
 
 RANGE_TO_PERIOD = {"1M": "1mo", "3M": "3mo", "6M": "6mo", "1Y": "1y", "5Y": "5y"}

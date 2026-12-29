@@ -1,0 +1,41 @@
+name: news
+
+# What happened in the wars that matter for oil, and how likely people think the
+# next steps are. GitHub starts scheduled jobs late or skips them, so expect a few
+# updates a day rather than 24.
+on:
+  schedule:
+    - cron: "37 * * * *" # hourly, every day (UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # A file that can't be updated keeps its last version.
+      - name: Fetch what is published now
+        run: .github/scripts/data-branch.sh pull data-out
+
+      - name: Collect news and odds
+        run: python backend/snapshot_news.py --out data-out
+
+      - name: Publish to data branch
+        run: |
+          .github/scripts/data-branch.sh push data-out "News $(date -u +%FT%TZ)" \
+            news.json odds.json

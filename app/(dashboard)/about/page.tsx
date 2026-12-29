@@ -7,13 +7,28 @@ export const metadata: Metadata = { title: "About & data · CrudeIQ" }
 const SOURCES = [
   {
     name: "Yahoo Finance",
-    what: "Futures prices for WTI, Brent, natural gas, gasoline and heating oil, plus the US dollar index, gold and the S&P 500. The forecast is built from these prices as well.",
+    what: "Futures prices for WTI, Brent, natural gas, gasoline and heating oil, plus the US dollar index, gold, the S&P 500 and the oil volatility index (OVX). The forecast is built from these prices as well.",
     when: "Fetched when you open the page and every minute after that; delayed exchange data.",
   },
   {
     name: "US Energy Information Administration: weekly stocks",
     what: "Commercial crude oil inventories in the United States, without the Strategic Petroleum Reserve.",
     when: "Published once a week; checked with every forecast.",
+  },
+  {
+    name: "IMF PortWatch",
+    what: "How many tankers pass the Strait of Hormuz, the Bab el-Mandeb, the Suez Canal and other straits, counted from the ships' position signals.",
+    when: "Published once a week, with figures up to about a week earlier.",
+  },
+  {
+    name: "Wikipedia: Current events",
+    what: "What happened in the wars, in sentences written by volunteers from press reports, used under CC BY-SA 4.0. The site sorts them by war with a list of keywords, so some may end up in the wrong place.",
+    when: "Several times a day.",
+  },
+  {
+    name: "Polymarket",
+    what: "How likely people think a ceasefire, an agreement or a closed strait is. The chances follow from what people bet on this prediction market. They are expectations, not facts, and not a forecast by this site.",
+    when: "Several times a day.",
   },
   {
     name: "US Energy Information Administration: international statistics",
@@ -24,7 +39,8 @@ const SOURCES = [
 
 const SCHEDULE = [
   ["Prices", "Live, every minute while the site is open"],
-  ["Forecast, accuracy, seasonal pattern and inventories", "Monday to Friday, around 22:20 UTC, after oil's trading day ends"],
+  ["Forecast, accuracy, seasonal pattern, inventories and tanker traffic", "Monday to Friday, around 22:20 UTC, after oil's trading day ends"],
+  ["News and chances", "Several times a day"],
   ["Backup of the prices", "A few times a day, Monday to Friday"],
 ]
 
@@ -34,7 +50,7 @@ export default function AboutPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">About CrudeIQ</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          An oil market dashboard with tested price forecasts for WTI and Brent crude.
+          An oil market dashboard with tested price forecasts for WTI and Brent crude, and the wars that affect them.
         </p>
       </div>
 

@@ -16,7 +16,7 @@ const chokepointMarkers: MapMarker[] = GLOBAL_CHOKEPOINTS.map((c) => ({
   lat: c.coordinates[1],
   lng: c.coordinates[0],
   label: c.name,
-  description: `${c.volumeMbd} mb/d transit · ${c.description}`,
+  description: `${c.volumeMbd} mb/d in 2023 · ${c.description}`,
   color: CHOKE_COLOR,
   shape: "diamond",
   size: 4,
@@ -49,7 +49,7 @@ export function ProductionMap({ delay, initialLayer = "Production" }: { delay?: 
   return (
     <Panel
       title="Global oil production"
-      subtitle="Total petroleum liquids by country (approx. 2023, EIA) and the maritime chokepoints oil passes through"
+      subtitle="Total petroleum liquids by country (approx. 2023, EIA) and the straits oil passed through that year"
       actions={<Segmented options={LAYERS} value={layer} onChange={setLayer} />}
       className="lg:col-span-full"
       delay={delay}
@@ -129,26 +129,35 @@ function ChokepointList() {
 // Live globe: real-time day/night terminator, chokepoints and tanker routes
 // ---------------------------------------------------------------------------
 
+type Place = { lat: number; lng: number }
+
+/** The globe alone, without a panel around it. */
+export function StraitsGlobe({ focus = null }: { focus?: Place | null }) {
+  return (
+    <div className="mx-auto w-full max-w-[340px]">
+      <Globe
+        variant="dots"
+        markers={chokepointMarkers}
+        terminator
+        autoRotate={focus ? 0 : 6}
+        initialView={{ lat: 20, lng: 55 }}
+        focus={focus}
+        aria-label="Globe showing oil chokepoints and trade routes"
+      />
+    </div>
+  )
+}
+
 export function ChokepointGlobe({ delay }: { delay?: number }) {
-  const [focus, setFocus] = useState<{ lat: number; lng: number } | null>(null)
+  const [focus, setFocus] = useState<Place | null>(null)
 
   return (
     <Panel
       title="Chokepoint watch"
-      subtitle="Live day/night shading follows the real sun position. Click a strait to fly there."
+      subtitle="Million barrels of oil a day in 2023, before the current wars disrupted some routes. Click a strait to fly there."
       delay={delay}
     >
-      <div className="mx-auto w-full max-w-[340px]">
-        <Globe
-          variant="dots"
-          markers={chokepointMarkers}
-          terminator
-          autoRotate={focus ? 0 : 6}
-          initialView={{ lat: 20, lng: 55 }}
-          focus={focus}
-          aria-label="Globe showing oil chokepoints and trade routes"
-        />
-      </div>
+      <StraitsGlobe focus={focus} />
       <div className="flex flex-wrap gap-1.5">
         {GLOBAL_CHOKEPOINTS.map((c) => (
           <button
